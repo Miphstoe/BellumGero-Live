@@ -52,6 +52,12 @@ norulac_enforcer = Creature:new {
 				{group = "taanab_norulac_loot", chance = 10000000}
 			},
 			lootChance = 40000
+		},
+		{
+			groups = {
+				{group = "taanab_art", chance = 10000000}
+			},
+			lootChance = 25000
 		}
 	},
 	primaryWeapon = "pirate_weapons_heavy",
