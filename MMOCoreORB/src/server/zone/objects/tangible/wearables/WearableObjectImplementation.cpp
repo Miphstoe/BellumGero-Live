@@ -16,6 +16,8 @@
 #include "server/zone/objects/transaction/TransactionLog.h"
 #include "server/zone/objects/scene/components/ObjectMenuComponent.h" // for setObjectMenuComponent()
 #include "server/zone/objects/tangible/wearables/ArmorObject.h"
+#include "conf/ConfigManager.h"
+#include "server/zone/objects/scene/SceneObjectType.h"
 
 void WearableObjectImplementation::initializeTransientMembers() {
 	TangibleObjectImplementation::initializeTransientMembers();
@@ -67,6 +69,25 @@ void WearableObjectImplementation::updateCraftingValues(CraftingValues* values, 
 	 * hitpoints			1000-1000 (Don't Use)
 	 */
 	if (initialUpdate) {
+		// Jewelry sockets: independent of the draft IFF exposing a "sockets" attribute.
+		if (!socketsGenerated && (gameObjectType == SceneObjectType::RING || gameObjectType == SceneObjectType::BRACELET)) {
+			auto config = ConfigManager::instance();
+
+			if (config->getBool("Core3.JewelrySockets.Enabled", false)) {
+				int limit = (gameObjectType == SceneObjectType::RING)
+						? config->getInt("Core3.JewelrySockets.MaxRingSockets", 2)
+						: config->getInt("Core3.JewelrySockets.MaxBraceletSockets", 2);
+
+				setMaxSockets(limit); // clamps to 0..MAXSOCKETS
+
+				if (config->getBool("Core3.JewelrySockets.Debug", false)) {
+					info(true) << "JewelrySockets: crafted " << getDisplayedName() << " with " << socketCount << " sockets";
+				}
+			}
+
+			return;
+		}
+
 		if (values->hasExperimentalAttribute("sockets") && values->getCurrentValue("sockets") >= 0)
 			generateSockets(values);
 	}
@@ -89,8 +110,32 @@ void WearableObjectImplementation::applyAttachment(CreatureObject* player, Attac
 		return;
 	}
 
+	// Jewelry only accepts Clothing Attachments; Armor Attachments are rejected.
+	if ((gameObjectType == SceneObjectType::RING || gameObjectType == SceneObjectType::BRACELET) && !attachment->isClothingAttachment()) {
+		player->sendSystemMessage("That attachment cannot be applied to jewelry.");
+		return;
+	}
+
 	if (getRemainingSockets() < 1 || wearableSkillMods.size() > 5) {
 		return;
+	}
+
+	const bool jewelryDebug = (gameObjectType == SceneObjectType::RING || gameObjectType == SceneObjectType::BRACELET)
+			&& ConfigManager::instance()->getBool("Core3.JewelrySockets.Debug", false);
+
+	if (jewelryDebug) {
+		StringBuffer before;
+		for (int i = 0; i < wearableSkillMods.size(); ++i)
+			before << wearableSkillMods.elementAt(i).getKey() << "=" << wearableSkillMods.elementAt(i).getValue() << " ";
+
+		StringBuffer attMods;
+		VectorMap<String, int>* am = attachment->getSkillMods();
+		for (int i = 0; i < am->size(); ++i)
+			attMods << am->elementAt(i).getKey() << "=" << am->elementAt(i).getValue() << " ";
+
+		info(true) << "JewelrySockets applyAttachment: jewelry=" << getObjectID() << " attachment=" << attachment->getObjectID()
+				<< " attMods[" << attMods.toString() << "] jewelryModsBefore[" << before.toString() << "] used=" << usedSocketCount
+				<< "/" << socketCount << " equipped=" << isEquipped();
 	}
 
 	bool applyModsWhileEquipped = isEquipped();
@@ -141,6 +186,14 @@ void WearableObjectImplementation::applyAttachment(CreatureObject* player, Attac
 
 	usedSocketCount++;
 	addMagicBit(true);
+
+	if (jewelryDebug) {
+		StringBuffer after;
+		for (int i = 0; i < wearableSkillMods.size(); ++i)
+			after << wearableSkillMods.elementAt(i).getKey() << "=" << wearableSkillMods.elementAt(i).getValue() << " ";
+
+		info(true) << "JewelrySockets applyAttachment done: jewelryModsAfter[" << after.toString() << "] used=" << usedSocketCount << "/" << socketCount;
+	}
 
 	TransactionLog trx(player, asSceneObject(), attachment, TrxCode::APPLYATTACHMENT);
 
