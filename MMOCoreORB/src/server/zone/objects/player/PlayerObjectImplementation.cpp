@@ -23,6 +23,7 @@
 #include "server/chat/PersistentMessage.h"
 #include "server/zone/Zone.h"
 #include "server/zone/ZoneServer.h"
+#include "server/zone/managers/skill/SkillModManager.h"
 #include "server/zone/ZoneClientSession.h"
 #include "server/zone/packets/player/PlayerObjectMessage3.h"
 #include "server/zone/packets/player/PlayerObjectMessage6.h"
@@ -1836,6 +1837,26 @@ void PlayerObjectImplementation::notifyOnline() {
 		Core::getTaskManager()->executeTask([vendorRecoveryPlayerID] () {
 			VendorPackupManager::instance()->recoverPlayerVendors(vendorRecoveryPlayerID);
 		}, "VendorPackupLoginRecovery", "slowQueue");
+	}
+
+	// Bellum Gero camp owner bonus: make sure it matches whether this player still owns a deployed camp
+	{
+		uint64 campOwnerPlayerID = playerCreature->getObjectID();
+		ManagedReference<ZoneServer*> campZoneServer = server->getZoneServer();
+
+		Core::getTaskManager()->executeTask([campOwnerPlayerID, campZoneServer] () {
+			if (campZoneServer == nullptr)
+				return;
+
+			ManagedReference<CreatureObject*> owner = campZoneServer->getObject(campOwnerPlayerID).castTo<CreatureObject*>();
+
+			if (owner == nullptr)
+				return;
+
+			Locker ownerLocker(owner);
+
+			SkillModManager::instance()->reconcileCampOwnerSkillMods(owner);
+		}, "CampOwnerModLoginReconcile", "slowQueue");
 	}
 
 	resetSessionStats(true);

@@ -21,10 +21,15 @@ protected:
 	uint16 actionWoundRegenRate;
 	uint16 mindWoundRegenRate;
 
+	// Skill mods granted only to the camp's current owner while the camp is not abandoned
+	// (the structure's regular skillMods apply to every visitor). Optional in the Lua template.
+	VectorMap<String, int> ownerSkillMods;
+
 public:
 	CampStructureTemplate() : experience(0), duration(0), radius(0), aggroMod(0), skillRequired(0), healthWoundRegenRate(0),
 		actionWoundRegenRate(0), mindWoundRegenRate(0) {
-
+		ownerSkillMods.setNoDuplicateInsertPlan();
+		ownerSkillMods.setNullValue(0);
 	}
 
 	~CampStructureTemplate() {
@@ -67,6 +72,10 @@ public:
 
 	inline int getMindWoundRegenRate() {
 		return mindWoundRegenRate;
+	}
+
+	inline const VectorMap<String, int>* getOwnerSkillMods() const {
+		return &ownerSkillMods;
 	}
 
 };
