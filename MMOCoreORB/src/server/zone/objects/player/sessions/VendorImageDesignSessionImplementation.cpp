@@ -459,8 +459,11 @@ void VendorImageDesignSessionImplementation::updateVendorImageDesign(CreatureObj
 		if (hairTemplate.isEmpty()) {
 			validRequest = CustomizationIdManager::instance()->canBeBald(speciesGender);
 		} else {
-			// getHairAssetData only returns the row for this species' player template.
-			validRequest = CustomizationIdManager::instance()->getHairAssetData(hairTemplate, "object/creature/player/" + speciesGender + ".iff") != nullptr;
+			// BG: hair templates can be shared by several species, so look up by vendor species too
+			HairAssetData* hairAssetData = CustomizationIdManager::instance()->getHairAssetData(hairTemplate,
+				"object/creature/player/" + speciesGender + ".iff");
+
+			validRequest = hairAssetData != nullptr;
 		}
 
 		if (!validRequest)

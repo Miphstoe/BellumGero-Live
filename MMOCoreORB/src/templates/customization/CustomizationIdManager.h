@@ -79,10 +79,11 @@ public:
 		HashTableIterator<String, Vector<Reference<HairAssetData*> > > iter = hairAssetSkillMods.iterator();
 
 		while (iter.hasNext()) {
-			Vector<Reference<HairAssetData*> >& candidates = iter.next();
+			const Vector<Reference<HairAssetData*> >& candidates = iter.next();
 
+			// BG: a server template can map to several rows (one per species), so check each
 			for (int i = 0; i < candidates.size(); ++i) {
-				HairAssetData* data = candidates.get(i);
+				const Reference<HairAssetData*>& data = candidates.get(i);
 
 				if (data != nullptr && data->getServerPlayerTemplate() == serverPlayerTemplate)
 					hairTemplates.put(data->getServerTemplate());
