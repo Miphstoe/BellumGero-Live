@@ -128,4 +128,26 @@ void ServerDatabase::updateDatabaseSchema() {
 		",PRIMARY KEY (`account_id`,`galaxy_id`)"
 		") ENGINE=MyISAM DEFAULT CHARSET=latin1;"
 	);
+
+	// Bellum Gero launcher token login. Additive; unused unless Core3.Login.EnableLauncherTokenLogin
+	// is enabled. Stores only SHA-256 token hashes. All DATETIME values are UTC (UTC_TIMESTAMP()).
+	// No foreign key to accounts: accounts is MyISAM, which cannot participate in foreign keys.
+	// Manual SQL and rollback: sql/updates/launcher_login_tokens.sql, launcher_login_tokens_rollback.sql
+	alterDatabase(1006,
+		"CREATE TABLE IF NOT EXISTS `launcher_login_tokens` ("
+		"`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT"
+		",`account_id` int(10) unsigned NOT NULL"
+		",`token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL"
+		",`server_id` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL"
+		",`created_at` datetime NOT NULL"
+		",`expires_at` datetime NOT NULL"
+		",`consumed_at` datetime DEFAULT NULL"
+		",`consume_nonce` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL"
+		",`consumed_ip` varchar(45) DEFAULT NULL"
+		",PRIMARY KEY (`id`)"
+		",UNIQUE KEY `uk_token_hash` (`token_hash`)"
+		",KEY `idx_account_id` (`account_id`)"
+		",KEY `idx_expires_at` (`expires_at`)"
+		") ENGINE=InnoDB DEFAULT CHARSET=latin1;"
+	);
 }

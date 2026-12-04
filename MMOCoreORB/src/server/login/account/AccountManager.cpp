@@ -21,6 +21,15 @@
 
 #include "server/zone/managers/object/ObjectManager.h"
 
+#include <openssl/rand.h>
+
+// Launcher token claiming (consumeLauncherToken) relies on each UPDATE being committed before the
+// follow-up SELECT, which may run on another pooled connection. MySqlDatabase disables autocommit
+// only under WITH_STM, so refuse to build that configuration rather than fail open or deadlock.
+#ifdef WITH_STM
+#error "Launcher token login requires autocommit database connections (WITH_STM is not supported)."
+#endif
+
 ReadWriteLock AccountManager::mutex;
 
 AccountManager::AccountManager(LoginServer* loginserv) : Logger("AccountManager") {
@@ -145,10 +154,31 @@ Reference<Account*> AccountManager::validateAccountCredentials(LoginClient* clie
 	}
 
 	bool isSessionIdLogin = false;
+	bool isLauncherTokenLogin = false;
 	String passwordStored;
 	Reference<Account*> account = nullptr;
 
-	if (ConfigManager::instance()->getLoginEnableSessionId()) {
+	auto config = ConfigManager::instance();
+
+	// Launcher token login (Station sessionId sent by the client: empty username, token in the
+	// password field). It replaces only the password verification step: on success the account
+	// still goes through the active/ban checks below and the normal approval flow. A failed
+	// attempt never falls through to session-id lookup, password checks or auto registration.
+	// While enabled, every empty-username request takes this path, so the legacy (reusable)
+	// session-id lookup below is never reached for them. If Core3.Login.EnableSessionId is also
+	// enabled, consumeLauncherToken refuses all tokens (fail closed): the two are not supported together.
+	if (username.isEmpty() && config->getBool("Core3.Login.EnableLauncherTokenLogin", false)) {
+		account = consumeLauncherToken(client, password);
+
+		if (account == nullptr) {
+			sendLauncherTokenFailure(client);
+			return nullptr;
+		}
+
+		isLauncherTokenLogin = true;
+	}
+
+	if (!isLauncherTokenLogin && config->getLoginEnableSessionId()) {
 		StringBuffer sessionIdQuery;
 		sessionIdQuery << "SELECT a.active, a.username, a.password, a.salt, a.account_id, a.station_id, "
 			     "UNIX_TIMESTAMP(a.created), a.admin_level, IFNULL(s.session_id, '') AS session_id "
@@ -210,7 +240,7 @@ Reference<Account*> AccountManager::validateAccountCredentials(LoginClient* clie
 	}
 
 	// Handle username / password login
-	if (!isSessionIdLogin) {
+	if (!isSessionIdLogin && !isLauncherTokenLogin) {
 		// Check hash version
 		String passwordHashed;
 
@@ -474,4 +504,274 @@ void AccountManager::expireSession(Reference<Account*> account, const String& se
 		static Logger logger("AccountManager");
 		logger.error() << e.getMessage();
 	}
+}
+
+/*
+ * Launcher token login
+ *
+ * Tokens are 256-bit random values (64 lowercase hex characters) issued by the launcher
+ * authentication service. Only SHA-256(token) is stored, in launcher_login_tokens. A token is
+ * bound to one account and one server environment (Core3.Login.LauncherTokenServerId), expires
+ * quickly and can be consumed exactly once.
+ *
+ * Atomic consumption: a single conditional UPDATE claims the row and stamps it with a random
+ * per-attempt nonce; the account is then read back by (token_hash, nonce). Only the attempt whose
+ * UPDATE actually claimed the row can find its own nonce, so concurrent attempts with the same
+ * token cannot both succeed. This deliberately does not rely on mysql_affected_rows(), which the
+ * database wrapper reads outside the connection lock. Any database error fails closed.
+ */
+
+namespace {
+	// Bounds rejection logging so malformed or flooded requests cannot spam the log.
+	class LauncherTokenLogLimiter {
+		Mutex limiterMutex;
+		uint64 windowStart = 0;
+		int loggedInWindow = 0;
+		int suppressedInWindow = 0;
+
+	public:
+		static constexpr int MAX_PER_MINUTE = 20;
+
+		bool allow(int& suppressedPreviously) {
+			Locker guard(&limiterMutex);
+
+			const uint64 now = System::getMiliTime();
+			suppressedPreviously = 0;
+
+			if (windowStart == 0 || now - windowStart >= 60000) {
+				suppressedPreviously = suppressedInWindow;
+				windowStart = now;
+				loggedInWindow = 0;
+				suppressedInWindow = 0;
+			}
+
+			if (loggedInWindow < MAX_PER_MINUTE) {
+				++loggedInWindow;
+				return true;
+			}
+
+			++suppressedInWindow;
+			return false;
+		}
+	};
+
+	LauncherTokenLogLimiter launcherTokenLogLimiter;
+
+	const char* const LAUNCHER_TOKEN_FAILURE_TITLE = "Automatic Login Failed";
+	const char* const LAUNCHER_TOKEN_FAILURE_TEXT =
+		"Automatic login failed. Close the game and press Play again, or disable automatic login in the launcher.";
+}
+
+bool AccountManager::isLauncherTokenFormat(const String& value) {
+	if (value.length() != 64) {
+		return false;
+	}
+
+	for (int i = 0; i < value.length(); ++i) {
+		const char c = value.charAt(i);
+
+		if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool AccountManager::isValidLauncherTokenServerId(const String& value) {
+	if (value.length() < 1 || value.length() > 32) {
+		return false;
+	}
+
+	for (int i = 0; i < value.length(); ++i) {
+		const char c = value.charAt(i);
+
+		if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || c == '_' || c == '-')) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+void AccountManager::sendLauncherTokenFailure(LoginClient* client) {
+	// Deliberately generic: never reveals whether a token existed, expired, was already used,
+	// belonged to another server, or whether an account exists.
+	client->sendErrorMessage(LAUNCHER_TOKEN_FAILURE_TITLE, LAUNCHER_TOKEN_FAILURE_TEXT);
+}
+
+Reference<Account*> AccountManager::consumeLauncherToken(LoginClient* client, const String& token) {
+	const String ip = client->getIPAddress();
+
+	auto reject = [this, &ip](const char* reason) -> Reference<Account*> {
+		int suppressed = 0;
+
+		if (launcherTokenLogLimiter.allow(suppressed)) {
+			if (suppressed > 0) {
+				info(true) << "Launcher token login: " << suppressed << " rejection log entries suppressed in the previous minute";
+			}
+
+			info(true) << "Launcher token login rejected (reason=" << reason << ", ip=" << ip << ")";
+		}
+
+		return nullptr;
+	};
+
+	auto config = ConfigManager::instance();
+
+	// Not supported together with the legacy session-id login, whose session IDs are reusable and
+	// share the launcher token format. Refuse every token so a misconfiguration fails closed.
+	if (config->getLoginEnableSessionId()) {
+		int suppressed = 0;
+
+		if (launcherTokenLogLimiter.allow(suppressed)) {
+			error() << "Launcher token login is enabled together with Core3.Login.EnableSessionId, which is not "
+					"supported; rejecting launcher token logins. Disable one of the two settings.";
+		}
+
+		return nullptr;
+	}
+
+	const String serverId = config->getString("Core3.Login.LauncherTokenServerId", "");
+
+	if (!isValidLauncherTokenServerId(serverId)) {
+		int suppressed = 0;
+
+		if (launcherTokenLogLimiter.allow(suppressed)) {
+			error() << "Launcher token login is enabled but Core3.Login.LauncherTokenServerId is missing or invalid "
+					"(expected 1-32 characters of a-z, 0-9, '_' or '-'); rejecting launcher token logins.";
+		}
+
+		return nullptr;
+	}
+
+	// Reject malformed input before any database access.
+	if (!isLauncherTokenFormat(token)) {
+		return reject("malformed");
+	}
+
+	int maxLifetime = config->getInt("Core3.Login.LauncherTokenMaxLifetime", 300);
+
+	if (maxLifetime < 1) {
+		maxLifetime = 1;
+	} else if (maxLifetime > 3600) {
+		maxLifetime = 3600;
+	}
+
+	// Claim nonce: 256 bits from the OpenSSL CSPRNG. Called directly rather than through
+	// Crypto::randomSalt, which silently falls back to a non-cryptographic PRNG (and can report
+	// success with an empty OpenSSL error queue) if RAND_bytes fails. Two attempts producing the
+	// same nonce could both read the claimed row, so any RNG failure rejects the login.
+	uint8 nonceBytes[32];
+
+	if (RAND_bytes(nonceBytes, sizeof(nonceBytes)) != 1) {
+		error() << "Launcher token login could not obtain secure random bytes; rejecting (fail closed).";
+
+		return nullptr;
+	}
+
+	static const char hexDigits[] = "0123456789abcdef";
+	StringBuffer nonceHex;
+
+	for (const uint8 byte : nonceBytes) {
+		nonceHex << hexDigits[byte >> 4] << hexDigits[byte & 0x0F];
+	}
+
+	// Only fixed-format values are interpolated: tokenHash and nonce are lowercase hex,
+	// serverId is validated above, maxLifetime is an integer and ip is escaped.
+	const String tokenHash = Crypto::SHA256Hash(token);
+	const String nonce = nonceHex.toString();
+
+	if (tokenHash.length() != 64 || nonce.length() != 64) {
+		error() << "Launcher token login produced an unexpected hash or nonce length; rejecting (fail closed).";
+
+		return nullptr;
+	}
+
+	String escapedIp = ip;
+	Database::escapeString(escapedIp);
+
+	StringBuffer claimQuery;
+	claimQuery << "UPDATE launcher_login_tokens"
+		<< " SET consumed_at = UTC_TIMESTAMP(), consume_nonce = '" << nonce << "', consumed_ip = '" << escapedIp << "'"
+		<< " WHERE token_hash = '" << tokenHash << "'"
+		<< " AND server_id = '" << serverId << "'"
+		<< " AND consumed_at IS NULL AND consume_nonce IS NULL"
+		<< " AND expires_at > UTC_TIMESTAMP()"
+		<< " AND created_at <= UTC_TIMESTAMP() + INTERVAL 5 SECOND"
+		<< " AND TIMESTAMPDIFF(SECOND, created_at, expires_at) BETWEEN 1 AND " << maxLifetime
+		<< " LIMIT 1;";
+
+	StringBuffer lookupQuery;
+	lookupQuery << "SELECT account_id FROM launcher_login_tokens"
+		<< " WHERE token_hash = '" << tokenHash << "'"
+		<< " AND server_id = '" << serverId << "'"
+		<< " AND consume_nonce = '" << nonce << "'"
+		<< " AND consumed_at IS NOT NULL LIMIT 1;";
+
+	uint32 accountID = 0;
+
+	try {
+		UniqueReference<ResultSet*> claimResult(ServerDatabase::instance()->executeQuery(claimQuery.toString()));
+
+		UniqueReference<ResultSet*> lookupResult(ServerDatabase::instance()->executeQuery(lookupQuery.toString()));
+
+		if (lookupResult == nullptr || !lookupResult->next()) {
+			scheduleLauncherTokenCleanup();
+
+			// Unknown, expired, already consumed, wrong server or lifetime out of bounds.
+			return reject("not_claimable");
+		}
+
+		accountID = lookupResult->getUnsignedInt(0);
+	} catch (const Exception&) {
+		// The database layer has already logged the failing statement (it contains only the
+		// token hash, never the token). Do not authenticate, whether or not the claim committed.
+		int suppressed = 0;
+
+		if (launcherTokenLogLimiter.allow(suppressed)) {
+			error() << "Launcher token login database operation failed; rejecting (fail closed).";
+		}
+
+		return nullptr;
+	}
+
+	if (accountID == 0) {
+		return reject("invalid_account");
+	}
+
+	// The token has been consumed at this point. It is never restored, even if the account is
+	// later rejected: a new token must be issued.
+	String passwordStored;
+	Reference<Account*> account = getAccount(accountID, passwordStored, true);
+
+	if (account == nullptr) {
+		return reject("account_not_found");
+	}
+
+	info(true) << "Launcher token login accepted for account_id=" << accountID << " (ip=" << ip << ")";
+
+	scheduleLauncherTokenCleanup();
+
+	return account;
+}
+
+void AccountManager::scheduleLauncherTokenCleanup() {
+	// Runs at most every 10 minutes, asynchronously on the database task queue, never inline
+	// with a login. Keeps expired and consumed records for one day for auditing.
+	static AtomicLong lastCleanup;
+
+	const uint64 now = System::getMiliTime();
+	const uint64 last = lastCleanup.get();
+
+	if (last != 0 && now - last < 10 * 60 * 1000) {
+		return;
+	}
+
+	if (!lastCleanup.compareAndSet(last, now)) {
+		return;
+	}
+
+	ServerDatabase::instance()->executeStatement(String(
+		"DELETE FROM launcher_login_tokens WHERE expires_at < UTC_TIMESTAMP() - INTERVAL 1 DAY LIMIT 1000;"));
 }

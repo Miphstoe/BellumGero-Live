@@ -69,6 +69,18 @@ Core3 = {
 	LoginAllowedConnections = 3000,
 	LoginRequiredVersion = "20050408-18:00",
 
+	------Launcher Token Login (Bellum Gero)------
+	-- Single-use launcher tokens sent by the client as "-s Station sessionId=<token>".
+	-- Requires Login.EnableSessionId to stay disabled: if both are enabled, every launcher token is
+	-- rejected. Enable per server in conf/config-local.lua, e.g.:
+	--   Core3.Login.EnableLauncherTokenLogin = true
+	--   Core3.Login.LauncherTokenServerId = "testcenter"
+	Login = {
+		EnableLauncherTokenLogin = false, -- Disabled by default; normal login is unchanged when false
+		LauncherTokenServerId = "", -- Environment this server accepts tokens for (1-32 chars: a-z 0-9 _ -). Must differ between Live and Test Center. Empty = rejected.
+		LauncherTokenMaxLifetime = 300, -- Max seconds between a token's created_at and expires_at that will be accepted (1-3600)
+	},
+
 	------Mantis Database Config------
 	MantisHost = "127.0.0.1",
 	MantisPort = 3306,

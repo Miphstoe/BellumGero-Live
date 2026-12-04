@@ -79,6 +79,10 @@ namespace server {
 					return autoRegistration;
 				}
 
+				// Launcher token login helpers (pure format checks, no database access).
+				static bool isLauncherTokenFormat(const String& value);
+				static bool isValidLauncherTokenServerId(const String& value);
+
 				static void expireSession(Reference<Account*> account, const String& sessionID);
 
 				static Reference<Account*> getAccount(uint32 accountID, bool forceSqlUpdate = false);
@@ -89,6 +93,12 @@ namespace server {
 
 			private:
 				static Reference<Account*> getAccount(String query, String& passwordStored, bool forceSqlUpdate = false);
+
+				// Validates and atomically consumes a launcher token. Returns the token's account,
+				// or nullptr on any failure (fail closed). Never logs the token or its hash.
+				Reference<Account*> consumeLauncherToken(LoginClient* client, const String& token);
+				void sendLauncherTokenFailure(LoginClient* client);
+				void scheduleLauncherTokenCleanup();
 			};
 		}
 	}
