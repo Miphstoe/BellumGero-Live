@@ -221,6 +221,14 @@ Core3 = {
     	ReloadStrings = true,
 	},
 
+	------Jewelry Sockets (ring/bracelet SEA sockets for newly crafted jewelry)------
+	JewelrySockets = {
+		Enabled = true, -- turning off never removes sockets/attachments already on items
+		MaxRingSockets = 4, -- 0-4
+		MaxBraceletSockets = 4, -- 0-4
+		Debug = true,
+	},
+
 	------Status Server Config------
 	StatusPort = 44455,
 	StatusAllowedConnections = 500,

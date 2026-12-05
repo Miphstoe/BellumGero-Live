@@ -14,6 +14,7 @@
 #include "server/zone/objects/tangible/weapon/WeaponObject.h"
 #include "server/zone/managers/player/PlayerManager.h"
 #include "server/zone/ZoneServer.h"
+#include "server/zone/objects/scene/SceneObjectType.h"
 #include "server/zone/managers/visibility/VisibilityManager.h"
 
 int PlayerContainerComponent::canAddObject(SceneObject* sceneObject, SceneObject* object, int containmentType, String& errorDescription) const {
@@ -33,8 +34,13 @@ int PlayerContainerComponent::canAddObject(SceneObject* sceneObject, SceneObject
 
 		// Use the template race rather than the numeric species ID: Geonosians
 		// share that ID with Wookiees.
-		if (species == "ewok" || species == "hutt" || species == "ortolan" ||
-				species == "geonosian" || species == "chadra_fan") {
+		// BG: rings and bracelets are the only wearables these species may equip.
+		const uint32 objectType = object->getGameObjectType();
+		const bool isSocketJewelry = object->isWearableObject() &&
+				(objectType == SceneObjectType::RING || objectType == SceneObjectType::BRACELET);
+
+		if (!isSocketJewelry && (species == "ewok" || species == "hutt" || species == "ortolan" ||
+				species == "geonosian" || species == "chadra_fan")) {
 			errorDescription = "This species can only equip weapons";
 			return TransferErrorCode::PLAYERUSEMASKERROR;
 		}

@@ -21,6 +21,7 @@
 #include "server/zone/objects/player/sui/callbacks/ExtractSEASuiCallback.h"
 #include "templates/SharedObjectTemplate.h"
 #include "server/zone/objects/tangible/wearables/ArmorObject.h"
+#include "server/zone/objects/player/sui/callbacks/JewelryAttachmentSuiCallback.h"
 
 // ---------- SEA constants & helpers ----------
 namespace {
@@ -95,6 +96,9 @@ void ArmorObjectMenuComponent::fillObjectMenuResponse(SceneObject* sceneObject, 
 	}
 	// -----------------------------------------------------------------------------------------------
 
+	// Jewelry (rings/bracelets): apply Clothing Attachment via SUI when drag-drop is unavailable
+	JewelryAttachmentSuiCallback::addRadial(sceneObject, menuResponse, player);
+
 	// Keep primary color as the top-level action and nest secondary color beneath it.
 	// This reduces the number of top-level radial entries without changing either callback ID.
 	menuResponse->addRadialMenuItem(81, 3, "Color Change");
@@ -132,6 +136,11 @@ void ArmorObjectMenuComponent::fillObjectMenuResponse(SceneObject* sceneObject, 
 int ArmorObjectMenuComponent::handleObjectMenuSelect(SceneObject* sceneObject, CreatureObject* player, byte selectedID) const {
 	if (!sceneObject || player == nullptr)
 		return 0;
+
+	if (selectedID == JewelryAttachmentSuiCallback::MENU_APPLY_ATTACHMENT) {
+		JewelryAttachmentSuiCallback::openSelector(sceneObject, player);
+		return 0;
+	}
 
 	// ----- SEA extraction flow -----
 	if (selectedID == MENU_EXTRACT_SEA) {
