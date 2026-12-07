@@ -321,6 +321,9 @@ public:
 
 		// BG: /dropinventory
 		DROP_INVENTORY_CONFIRM				= 1212,
+
+		// BG: jewelry socket attachment selector
+		JEWELRY_APPLY_ATTACHMENT			= 1213,
 	};
 };
 
