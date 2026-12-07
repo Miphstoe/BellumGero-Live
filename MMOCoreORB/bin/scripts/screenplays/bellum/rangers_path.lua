@@ -15,6 +15,10 @@
 	- Stage 6 boss kill only marks the final objective ready.
 	- The quest is only fully completed when the player returns to Talren Voss
 	  and receives the final reward.
+	- The quest is repeatable, with a cooldown that starts at final turn-in. "completed" is per run and is
+	  cleared on restart. "rewarded" is permanent and records that the one-time
+	  first completion reward has been claimed.
+	- Stage credits and the Elite Hunters Camp schematic are paid every run.
 ]]
 
 RangersPath = ScreenPlay:new {
@@ -37,9 +41,14 @@ RangersPath.MAX_SETTLER_MOBS = 4
 RangersPath.ENCOUNTER_TIMEOUT_MS = 15 * 60 * 1000
 RangersPath.STAGE5_RESET_DELAY_MS = 20 * 1000
 RangersPath.STAGE5_NEXT_WAVE_DELAY_MS = 4 * 1000
+RangersPath.REPEAT_COOLDOWN_SECONDS = 3 * 60 * 60
 
+-- First completion only
 RangersPath.REWARD_CREDITS = 25000
 RangersPath.REWARD_ITEM_TEMPLATE = "object/tangible/survey_tool/survey_tool_creature.iff"
+
+-- Every completion
+RangersPath.REPEAT_REWARD_ITEM_TEMPLATE = "object/tangible/loot/loot_schematic/elite_hunters_camp_schematic.iff"
 
 RangersPath.STAGE_CREDITS = {
 	[1] = 10000,
@@ -476,6 +485,25 @@ function RangersPath:isRewarded(pPlayer)
 	return self:getNumber(pPlayer, "rewarded") == 1
 end
 
+-- Seconds until the quest can be started again, or 0 if it can be started now
+function RangersPath:getCooldownRemaining(pPlayer)
+	local remaining = self:getNumber(pPlayer, "next_available_time") - os.time()
+
+	if (remaining < 0) then
+		return 0
+	end
+
+	return remaining
+end
+
+function RangersPath:sendCooldownMessage(pPlayer)
+	local totalMinutes = math.ceil(self:getCooldownRemaining(pPlayer) / 60)
+	local hours = math.floor(totalMinutes / 60)
+	local minutes = totalMinutes % 60
+
+	CreatureObject(pPlayer):sendSystemMessage("You can walk The Ranger's Path again in " .. hours .. "h " .. minutes .. "m.")
+end
+
 function RangersPath:getStage(pPlayer)
 	local stage = self:getNumber(pPlayer, "current_stage")
 
@@ -501,7 +529,7 @@ function RangersPath:setStage(pPlayer, stage)
 end
 
 function RangersPath:isRewardPending(pPlayer)
-	return self:hasFinalObjectiveComplete(pPlayer) and not self:isRewarded(pPlayer)
+	return self:hasFinalObjectiveComplete(pPlayer) and not self:isCompleted(pPlayer)
 end
 
 function RangersPath:isStageActive(pPlayer, stage)
@@ -521,11 +549,15 @@ function RangersPath:conversationState(pPlayer)
 		return "intro"
 	end
 
-	if (self:isRewarded(pPlayer)) then
+	if (self:isCompleted(pPlayer)) then
+		if (self:getCooldownRemaining(pPlayer) > 0) then
+			return "on_cooldown"
+		end
+
 		return "already_completed"
 	end
 
-	if (self:hasFinalObjectiveComplete(pPlayer) or self:isCompleted(pPlayer)) then
+	if (self:hasFinalObjectiveComplete(pPlayer)) then
 		return "final_completion"
 	end
 
@@ -2621,22 +2653,16 @@ function RangersPath:cleanupPlayerState(pPlayer)
 	self:resetEncounter(pPlayer)
 end
 
-function RangersPath:resetQuestState(pPlayer, preserveRewarded)
-	local rewarded = 0
-
-	if (preserveRewarded == true and self:isRewarded(pPlayer)) then
-		rewarded = 1
-	end
-
+-- Clears per-run progress. "rewarded" and "next_available_time" are deliberately
+-- left alone, as is "encounter_serial" so events scheduled by an earlier run stay stale.
+function RangersPath:resetQuestState(pPlayer)
 	self:cleanupPlayerState(pPlayer)
 
 	self:setNumber(pPlayer, "started", 0)
 	self:setNumber(pPlayer, "current_stage", 0)
 	self:setNumber(pPlayer, "completed", 0)
-	self:setNumber(pPlayer, "rewarded", rewarded)
 	self:setNumber(pPlayer, "active_encounter", 0)
 	self:setNumber(pPlayer, "encounter_stage", 0)
-	self:setNumber(pPlayer, "encounter_serial", 0)
 	self:setEncounterType(pPlayer, "")
 	self:setEncounterCount(pPlayer, 0)
 	self:setEncounterRemaining(pPlayer, 0)
@@ -2895,26 +2921,19 @@ function RangersPath:startQuest(pPlayer)
 		return false
 	end
 
-	if (self:isRewarded(pPlayer)) then
-		CreatureObject(pPlayer):sendSystemMessage("You have already completed The Ranger's Path on this character.")
+	if (self:getCooldownRemaining(pPlayer) > 0) then
+		self:sendCooldownMessage(pPlayer)
 		return false
 	end
 
-	self:resetQuestState(pPlayer, false)
+	self:resetQuestState(pPlayer)
 	self:setNumber(pPlayer, "started", 1)
-	self:setNumber(pPlayer, "completed", 0)
-	self:setNumber(pPlayer, "rewarded", 0)
 
 	return self:startStage1(pPlayer)
 end
 
 function RangersPath:restartQuest(pPlayer)
 	if (pPlayer == nil) then
-		return false
-	end
-
-	if (self:isRewarded(pPlayer)) then
-		CreatureObject(pPlayer):sendSystemMessage("This character has already claimed the final reward and cannot restart the quest.")
 		return false
 	end
 
@@ -2926,7 +2945,7 @@ function RangersPath:abandonQuest(pPlayer)
 		return false
 	end
 
-	self:resetQuestState(pPlayer, true)
+	self:resetQuestState(pPlayer)
 	CreatureObject(pPlayer):sendSystemMessage("The Ranger's Path has been reset.")
 	return true
 end
@@ -2940,8 +2959,8 @@ function RangersPath:giveFinalReward(pPlayer)
 		return false
 	end
 
-	if (self:isRewarded(pPlayer)) then
-		CreatureObject(pPlayer):sendSystemMessage("You have already claimed the Ranger's Path reward.")
+	if (self:isCompleted(pPlayer)) then
+		CreatureObject(pPlayer):sendSystemMessage("You have already claimed the reward for this run of The Ranger's Path.")
 		return false
 	end
 
@@ -2956,23 +2975,42 @@ function RangersPath:giveFinalReward(pPlayer)
 	end
 
 	local pInventory = self:getInventory(pPlayer)
-	local pItem = giveItem(pInventory, self.REWARD_ITEM_TEMPLATE, -1, true)
+	local pSchematic = giveItem(pInventory, self.REPEAT_REWARD_ITEM_TEMPLATE, -1, true)
 
-	if (pItem == nil) then
+	if (pSchematic == nil) then
 		CreatureObject(pPlayer):sendSystemMessage("Unable to grant the final reward item.")
 		return false
 	end
 
-	CreatureObject(pPlayer):addBankCredits(self.REWARD_CREDITS, true)
+	local firstCompletion = not self:isRewarded(pPlayer)
+
+	if (firstCompletion) then
+		local pItem = giveItem(pInventory, self.REWARD_ITEM_TEMPLATE, -1, true)
+
+		if (pItem == nil) then
+			SceneObject(pSchematic):destroyObjectFromWorld()
+			SceneObject(pSchematic):destroyObjectFromDatabase()
+			CreatureObject(pPlayer):sendSystemMessage("Unable to grant the final reward item.")
+			return false
+		end
+
+		CreatureObject(pPlayer):addBankCredits(self.REWARD_CREDITS, true)
+	end
 
 	self:setNumber(pPlayer, "completed", 1)
 	self:setNumber(pPlayer, "rewarded", 1)
+	self:setNumber(pPlayer, "next_available_time", os.time() + self.REPEAT_COOLDOWN_SECONDS)
 	self:setStageMarkedComplete(pPlayer, 6, 1)
 
 	self:cleanupPlayerWaypoints(pPlayer)
 	self:resetEncounter(pPlayer)
 
-	CreatureObject(pPlayer):sendSystemMessage("Reward received: 25000 bank credits and a creature survey tool.")
+	if (firstCompletion) then
+		CreatureObject(pPlayer):sendSystemMessage("Reward received: " .. tostring(self.REWARD_CREDITS) .. " bank credits, a creature survey tool and an Elite Hunters Camp draft schematic.")
+	else
+		CreatureObject(pPlayer):sendSystemMessage("Reward received: an Elite Hunters Camp draft schematic.")
+	end
+
 	return true
 end
 

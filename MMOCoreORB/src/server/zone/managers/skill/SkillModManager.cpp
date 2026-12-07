@@ -12,6 +12,8 @@
 #include "server/zone/objects/tangible/wearables/WearableContainerObject.h"
 #include "server/zone/objects/structure/StructureObject.h"
 #include "server/zone/objects/area/CampSiteActiveArea.h"
+#include "templates/building/CampStructureTemplate.h"
+#include "server/zone/ZoneServer.h"
 
 // #define DEBUG_SKILL_MOD
 
@@ -561,4 +563,70 @@ bool SkillModManager::compareMods(VectorMap<String, int>& mods, CreatureObject* 
 	}
 
 	return match;
+}
+
+void SkillModManager::applyCampOwnerSkillMods(CreatureObject* player, const CampStructureTemplate* campTemplate) {
+	if (player == nullptr)
+		return;
+
+	if (campTemplate == nullptr) {
+		removeCampOwnerSkillMods(player);
+		return;
+	}
+
+	const auto ownerMods = campTemplate->getOwnerSkillMods();
+
+	// CAMPOWNER is used by nothing else, so set the group to exactly the template values (never stacks)
+	Locker skillModLocker(player->getSkillModMutex());
+
+	SkillModGroup* group = player->getSkillModList()->getSkillModGroup(CAMPOWNER);
+
+	for (int i = group->size() - 1; i >= 0; --i) {
+		String name = group->elementAt(i).getKey();
+		int value = group->elementAt(i).getValue();
+
+		if (!ownerMods->contains(name))
+			player->removeSkillMod(CAMPOWNER, name, value, true);
+	}
+
+	for (int i = 0; i < ownerMods->size(); ++i) {
+		const String& name = ownerMods->elementAt(i).getKey();
+		int delta = ownerMods->elementAt(i).getValue() - player->getSkillModOfType(name, CAMPOWNER);
+
+		if (delta != 0)
+			player->addSkillMod(CAMPOWNER, name, delta, true);
+	}
+}
+
+void SkillModManager::removeCampOwnerSkillMods(CreatureObject* player) {
+	if (player == nullptr)
+		return;
+
+	player->removeAllSkillModsOfType(CAMPOWNER, true);
+}
+
+// Makes the player's CAMPOWNER group match reality: they hold the bonus only while they own a deployed camp
+// whose template grants one. Run at login to cover restarts, camps that despawned while offline, etc.
+void SkillModManager::reconcileCampOwnerSkillMods(CreatureObject* player) {
+	if (player == nullptr)
+		return;
+
+	auto ghost = player->getPlayerObject();
+	auto zoneServer = player->getZoneServer();
+
+	const CampStructureTemplate* campTemplate = nullptr;
+
+	if (ghost != nullptr && zoneServer != nullptr) {
+		for (int i = 0; i < ghost->getTotalOwnedStructureCount(); ++i) {
+			ManagedReference<StructureObject*> structure = zoneServer->getObject(ghost->getOwnedStructure(i)).castTo<StructureObject*>();
+
+			if (structure == nullptr || !structure->isCampStructure())
+				continue;
+
+			campTemplate = dynamic_cast<CampStructureTemplate*>(structure->getObjectTemplate());
+			break;
+		}
+	}
+
+	applyCampOwnerSkillMods(player, campTemplate);
 }

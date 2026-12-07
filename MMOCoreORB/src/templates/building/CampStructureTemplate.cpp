@@ -21,5 +21,28 @@ void CampStructureTemplate::readObject(LuaObject* templateData) {
 	healthWoundRegenRate = templateData->getIntField("healthWoundRegenRate");
 	actionWoundRegenRate = templateData->getIntField("actionWoundRegenRate");
 	mindWoundRegenRate = templateData->getIntField("mindWoundRegenRate");
+
+	ownerSkillMods.removeAll();
+
+	LuaObject ownerMods = templateData->getObjectField("ownerSkillMods");
+
+	if (ownerMods.isValidTable()) {
+		lua_State* L = ownerMods.getLuaState();
+
+		for (int i = 1; i <= ownerMods.getTableSize(); ++i) {
+			lua_rawgeti(L, -1, i);
+			LuaObject mod(L);
+
+			String modName = mod.getStringAt(1);
+			int modValue = mod.getIntAt(2);
+
+			if (!modName.isEmpty() && modValue != 0)
+				ownerSkillMods.put(modName, modValue);
+
+			mod.pop();
+		}
+	}
+
+	ownerMods.pop();
 }
 
