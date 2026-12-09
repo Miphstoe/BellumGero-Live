@@ -28,4 +28,7 @@ taanab_regions = {
 	-- Great Herds: Old Thunderhorn and his herd roam here (screenplays/bellum/taanab_thunderhorn.lua)
 	{"@taanab_region_names:taanabgreatherd", 4900, -4500, {CIRCLE, 700}, NAMEDREGION + MAPPOI},
 	{"@taanab_region_names:taanabgreatherdnbz", 4900, -4500, {CIRCLE, 400}, NOBUILDZONEAREA + NOSPAWNAREA},
+
+	-- Tanrat Hunting Grounds: keeps random lairs out (screenplays/bellum/taanab_tanrat_hunting_grounds.lua)
+	{"taanab_tanrat_hunting_grounds_nospawn", -4915, 4746, {CIRCLE, 320}, NOSPAWNAREA},
 }
