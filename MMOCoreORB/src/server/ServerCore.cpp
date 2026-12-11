@@ -38,6 +38,7 @@
 #include "engine/lua/LuaPanicException.h"
 
 #include "server/zone/managers/statistics/StatisticsManager.h"
+#include "server/zone/managers/holidayreward/HolidayRewardManager.h"
 
 ManagedReference<ZoneServer*> ServerCore::zoneServerRef = nullptr;
 SortedVector<String> ServerCore::arguments;
@@ -760,6 +761,10 @@ void ServerCore::initialize() {
 			} catch (const DatabaseException &e) {
 				fatal(e.getMessage());
 			}
+
+			// Bellum Gero holiday login rewards: validate event configuration and check the database tables at startup.
+			// Never throws; on any problem the feature stays disabled and logins are unaffected.
+			HolidayRewardManager::instance()->initialize();
 
 			zoneServer->start(zonePort, zoneAllowedConnections);
 		}

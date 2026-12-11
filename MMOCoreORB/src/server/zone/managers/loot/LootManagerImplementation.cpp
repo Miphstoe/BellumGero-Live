@@ -24,11 +24,127 @@
 
 #include "server/zone/managers/stringid/StringIdManager.h"
 #include "templates/SharedObjectTemplate.h"
+#include "server/zone/managers/loot/RareCrystalQuality.h"
+#include "conf/ConfigManager.h"
+#include "server/zone/objects/creature/ai/CreatureTemplate.h"
 
 
 // ————————————————————————————————————————————————
 // file‐scope: carry the last‐rolled lootGroup into the naming logic
 static String               s_currentLootGroup;
+
+// ————————————————————————————————————————————————
+// Rare Crystal / Pearl Quality Rolls (config: Core3.RareCrystalQuality.*)
+//
+// Context describing the creature whose corpse loot is currently being generated. It is only set by
+// createLoot(trx, container, AiAgent*) for the duration of that call (thread_local, so concurrent loot
+// generation on other threads never sees it). Any other loot path (world boss managers, containers,
+// crafting, ...) has no context and is therefore never eligible: the feature fails closed.
+struct RareCrystalLootContext {
+	String creatureTemplate;
+	String zoneName;
+	int creatureLevel = 0;
+	bool interior = false;
+};
+
+static thread_local const RareCrystalLootContext* s_rareCrystalContext = nullptr;
+
+// Immutable snapshot of the configuration, rebuilt only when ConfigManager's version changes.
+struct RareCrystalConfig {
+	bool active = false; // enabled AND valid AND has at least one eligibility rule
+	bool power = false;
+	bool pearl = false;
+	bool logging = false;
+	bool requireInterior = false;
+	uint32 premiumPPM = 0;
+	uint32 flawlessPPM = 0;
+	SortedVector<String> creatures;
+	SortedVector<String> zones;
+};
+
+static Mutex s_rareCrystalConfigMutex;
+static RareCrystalConfig s_rareCrystalConfig;
+static int s_rareCrystalConfigVersion = -1;
+
+static void readStringList(const String& key, SortedVector<String>& out) {
+	try {
+		const Vector<String>& v = ConfigManager::instance()->getStringVector(key);
+
+		for (int i = 0; i < v.size(); ++i) {
+			if (v.get(i).length() > 0)
+				out.put(v.get(i));
+		}
+	} catch (Exception&) {
+		// Key absent or not a list: leave empty (empty list never enables anything)
+	}
+}
+
+static void loadRareCrystalConfig(RareCrystalConfig& cfg) {
+	cfg = RareCrystalConfig();
+
+	auto config = ConfigManager::instance();
+	const String base = "Core3.RareCrystalQuality.";
+
+	// Absent settings => feature disabled, existing loot behavior untouched.
+	if (!config->getBool(base + "Enabled", false))
+		return;
+
+	cfg.power = config->getBool(base + "PowerCrystalsEnabled", true);
+	cfg.pearl = config->getBool(base + "KraytDragonPearlsEnabled", true);
+	cfg.logging = config->getBool(base + "EnableUpgradeLogging", false);
+	cfg.requireInterior = config->getBool(base + "RequireInterior", false);
+
+	double premium = config->getFloat(base + "PremiumChance", 0.005f);
+	double flawless = config->getFloat(base + "FlawlessChance", 0.0005f);
+
+	if (!RareCrystalQuality::validateChances(premium, flawless, cfg.premiumPPM, cfg.flawlessPPM)) {
+		Logger::console.error("[RARE-CRYSTAL-QUALITY] Invalid PremiumChance/FlawlessChance (" + String::valueOf((float)premium) + ", " + String::valueOf((float)flawless)
+				+ "): each must be within 0..1 and the sum must not exceed 1. Feature DISABLED.");
+		return;
+	}
+
+	readStringList(base + "EligibleCreatures", cfg.creatures);
+	readStringList(base + "EligibleZones", cfg.zones);
+
+	// An empty creature list must never mean "every creature".
+	if (cfg.creatures.size() == 0) {
+		Logger::console.info("[RARE-CRYSTAL-QUALITY] EligibleCreatures is empty; feature inactive.", true);
+		return;
+	}
+
+	cfg.active = (cfg.premiumPPM + cfg.flawlessPPM) > 0 && (cfg.power || cfg.pearl);
+}
+
+// Returns a copy-free snapshot reference valid until the next config reload; callers copy what they need
+// while holding no lock by taking a by-value copy (the struct is small and this runs only for crystal/pearl drops).
+static RareCrystalConfig getRareCrystalConfig() {
+	int version = ConfigManager::instance()->getConfigVersion();
+
+	Locker guard(&s_rareCrystalConfigMutex);
+
+	if (version != s_rareCrystalConfigVersion) {
+		loadRareCrystalConfig(s_rareCrystalConfig);
+		s_rareCrystalConfigVersion = version;
+	}
+
+	return s_rareCrystalConfig;
+}
+
+namespace {
+	// RAII: set the creature context for the duration of one createLoot(AiAgent*) call.
+	class RareCrystalContextScope {
+		const RareCrystalLootContext* previous;
+	public:
+		explicit RareCrystalContextScope(const RareCrystalLootContext* ctx) : previous(s_rareCrystalContext) {
+			s_rareCrystalContext = ctx;
+		}
+
+		~RareCrystalContextScope() {
+			s_rareCrystalContext = previous;
+		}
+	};
+}
+
 // list every loot‐group name you want to exempt:
 static const std::vector<String> SKIPPED_LOOT_GROUPS = {
 	"clothing_attachments",
@@ -562,7 +678,87 @@ void LootManagerImplementation::setRandomLootValues(TransactionLog& trx, Tangibl
 	}
 }
 
-TangibleObject* LootManagerImplementation::createLootObject(TransactionLog& trx, const LootItemTemplate* templateObject, int level, bool maxCondition) {
+// Optional, config-driven chance for an eligible creature's power crystal / Krayt Dragon pearl to be upgraded to
+// Premium or Flawless. Called exactly once per generated item from createLootObject, i.e. only at initial loot
+// generation (never on corpse open, transfer, tuning, installation or database load).
+//
+// The natural, creature-level based quality has already been generated when this runs. A single roll with
+// 1,000,000 outcomes decides: Flawless / Premium / nothing. The item is only ever upgraded: if its natural tier is
+// already >= the rolled tier nothing changes. To upgrade, the crystal's itemLevel is moved into the tier's normal
+// range and its stats are regenerated by the crystal's own generateCrystalStats(), so the result is a genuine item
+// of that tier with the usual attribute variation (Flawless keeps its fixed stats exactly like natural Flawless).
+void LootManagerImplementation::applyRareCrystalQuality(TransactionLog& trx, TangibleObject* prototype, const LootItemTemplate* templateObject) {
+	const RareCrystalLootContext* ctx = s_rareCrystalContext;
+
+	if (ctx == nullptr || prototype == nullptr || templateObject == nullptr || !prototype->isLightsaberCrystalObject())
+		return;
+
+	const String& objTemplate = templateObject->getDirectObjectTemplate();
+	bool isPearl = objTemplate.contains("lightsaber_module_krayt_dragon_pearl");
+	bool isPowerCrystal = !isPearl && objTemplate.contains("lightsaber_module_force_crystal");
+
+	if (!isPearl && !isPowerCrystal)
+		return;
+
+	LightsaberCrystalComponent* crystal = cast<LightsaberCrystalComponent*>(prototype);
+
+	// Color 31 == power crystal / pearl; plain color crystals are never eligible.
+	if (crystal == nullptr || crystal->getColor() != 31)
+		return;
+
+	RareCrystalConfig cfg = getRareCrystalConfig();
+
+	if (!cfg.active || (isPearl && !cfg.pearl) || (isPowerCrystal && !cfg.power))
+		return;
+
+	// Creature AND location restrictions must both pass.
+	if (!cfg.creatures.contains(ctx->creatureTemplate))
+		return;
+
+	if (cfg.zones.size() > 0 && !cfg.zones.contains(ctx->zoneName))
+		return;
+
+	if (cfg.requireInterior && !ctx->interior)
+		return;
+
+	// Single roll per eligible item. random(N) is inclusive of N, so N-1 gives exactly N outcomes.
+	uint32 roll = System::random(RareCrystalQuality::ROLL_RESOLUTION - 1);
+	auto result = RareCrystalQuality::resolveRoll(roll, cfg.premiumPPM, cfg.flawlessPPM);
+
+	if (result == RareCrystalQuality::ROLL_NONE)
+		return;
+
+	int originalQuality = crystal->getQuality();
+	int newTier = RareCrystalQuality::resolveUpgradeTier(result, originalQuality, LightsaberCrystalComponent::PREMIUM, LightsaberCrystalComponent::FLAWLESS);
+
+	if (newTier < 0)
+		return; // natural quality already at or above the rolled tier: never downgrade, nothing to do
+
+	// Item level ranges per tier match LightsaberCrystalComponentImplementation::getCrystalQuality() thresholds
+	// (Premium 280-329, Flawless 330-350 = the natural range, since loot level is clamped to LEVELMAX 350).
+	if (newTier == LightsaberCrystalComponent::FLAWLESS)
+		crystal->setItemLevel(330 + System::random(20));
+	else
+		crystal->setItemLevel(280 + System::random(49));
+
+	crystal->generateCrystalStats();
+
+	trx.addState("rareCrystalUpgrade", newTier);
+
+	if (cfg.logging) {
+		static const char* qualityNames[] = {"Poor", "Fair", "Good", "Quality", "Select", "Premium", "Flawless"};
+		auto nameOf = [](int q) { return (q >= 0 && q <= 6) ? qualityNames[q] : "Unknown"; };
+
+		info(true) << "[RARE-CRYSTAL-QUALITY] zone=" << ctx->zoneName << " creature=" << ctx->creatureTemplate
+				<< " level=" << ctx->creatureLevel << " interior=" << (ctx->interior ? "yes" : "no")
+				<< " item=" << (isPearl ? "krayt_dragon_pearl" : "power_crystal")
+				<< " originalQuality=" << nameOf(originalQuality) << " newQuality=" << nameOf(crystal->getQuality())
+				<< " upgradeChance=" << ((newTier == LightsaberCrystalComponent::FLAWLESS ? cfg.flawlessPPM : cfg.premiumPPM) / (double)RareCrystalQuality::ROLL_RESOLUTION)
+				<< " objectID=" << crystal->getObjectID();
+	}
+}
+
+TangibleObject* LootManagerImplementation::createLootObject(TransactionLog& trx, const LootItemTemplate* templateObject, int level, bool maxCondition, uint64 objectID) {
 #ifdef DEBUG_LOOT_MAN
 	info(true) << " ---------- LootManagerImplementation::createLootObject -- called ----------";
 #endif
@@ -587,7 +783,7 @@ TangibleObject* LootManagerImplementation::createLootObject(TransactionLog& trx,
 		return createShipComponent(trx, templateObject);
 	}
 
-	ManagedReference<TangibleObject*> prototype = zoneServer->createObject(directTemplateObject.hashCode(), 2).castTo<TangibleObject*>();
+	ManagedReference<TangibleObject*> prototype = zoneServer->createObject(directTemplateObject.hashCode(), 2, objectID).castTo<TangibleObject*>();
 
 	if (prototype == nullptr) {
 		error() << "could not create loot object: " << directTemplateObject;
@@ -630,6 +826,9 @@ TangibleObject* LootManagerImplementation::createLootObject(TransactionLog& trx,
 
 	// Set the values for the random attributes to be modified if there are any
 	setRandomLootValues(trx, prototype, templateObject, level, excMod);
+
+	// Rare quality roll for eligible power crystals / Krayt Dragon pearls (no-op unless configured)
+	applyRareCrystalQuality(trx, prototype, templateObject);
 
 	// Set the value for those items that can be sold at a junk dealer
 	setJunkValue(prototype, templateObject, level, excMod);
@@ -898,6 +1097,24 @@ bool LootManagerImplementation::createLoot(TransactionLog& trx, SceneObject* con
 		trx.discard();
 		return false;
 	}
+
+	// Provide creature/location context for the optional rare crystal/pearl quality roll (see applyRareCrystalQuality).
+	RareCrystalLootContext rareContext;
+
+	auto creatureTemplate = creature->getCreatureTemplate();
+
+	if (creatureTemplate != nullptr)
+		rareContext.creatureTemplate = creatureTemplate->getTemplateName();
+
+	auto creatureZone = creature->getZone();
+
+	if (creatureZone != nullptr)
+		rareContext.zoneName = creatureZone->getZoneName();
+
+	rareContext.creatureLevel = creature->getLevel();
+	rareContext.interior = creature->getParentID() != 0;
+
+	RareCrystalContextScope rareScope(&rareContext);
 
 	return createLootFromCollection(trx, container, lootCollection, creature->getLevel());
 }
