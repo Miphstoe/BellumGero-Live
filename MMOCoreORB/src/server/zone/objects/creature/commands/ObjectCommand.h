@@ -17,6 +17,7 @@
 #include "server/zone/objects/tangible/wearables/WearableContainerObject.h"
 #include "templates/SharedTangibleObjectTemplate.h"
 #include "server/zone/objects/creature/commands/sui/DeletePlacedItemSuiCallback.h"
+#include "server/zone/objects/creature/commands/HolidayRewardsCommand.h"
 
 
 class ObjectCommand : public QueueCommand {
@@ -683,6 +684,9 @@ public:
 				creature->sendSystemMessage("Number of Exceptionals Looted: " + String::valueOf(lootManager->getExceptionalLooted()));
 				creature->sendSystemMessage("Number of Magical Looted: " + String::valueOf(lootManager->getYellowLooted()));
 
+			} else if (commandType == "holidayrewards") {
+				// Bellum Gero: read-only Holiday Login Reward diagnostics (admin level 15 checked inside).
+				return HolidayRewardsCommand::runDiagnostics(creature, args);
 			} else if (commandType.beginsWith("characterbuilder")) {
 				if (!ConfigManager::instance()->getBool("Core3.CharacterBuilderEnabled", true)) {
 					creature->sendSystemMessage("characterbuilder is not enabled on this server.");

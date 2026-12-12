@@ -90,6 +90,8 @@
 #include "server/zone/objects/creature/commands/EPBSSetupCommand.h"
 #include "server/zone/objects/creature/commands/ForceReviveCommand.h"
 #include "server/zone/objects/creature/commands/WorldResetCommand.h"
+#include "server/zone/objects/creature/commands/HolidayRewardsCommand.h"
+#include "server/zone/objects/creature/commands/ClaimGiftCommand.h"
 #include "server/zone/objects/creature/commands/VendorPackupCommand.h"
 #include "server/zone/objects/creature/commands/MoneyCommand.h"
 #include "server/zone/objects/creature/commands/MountCommand.h"
@@ -411,6 +413,8 @@ void CommandConfigManager::registerCommands3() {
 	commandFactory.registerCommand<EPBSSetupCommand>(String("epbssetup").toLowerCase());
 	commandFactory.registerCommand<ForceReviveCommand>(String("forcerevive").toLowerCase());
 	commandFactory.registerCommand<WorldResetCommand>(String("worldreset").toLowerCase());
+	commandFactory.registerCommand<HolidayRewardsCommand>(String("holidayrewards").toLowerCase());
+	commandFactory.registerCommand<ClaimGiftCommand>(String("claimgift").toLowerCase());
 	commandFactory.registerCommand<VendorPackupCommand>(String("vendorpackup").toLowerCase());
 	commandFactory.registerCommand<MoneyCommand>(String("money").toLowerCase());
 	commandFactory.registerCommand<MountCommand>(String("mount").toLowerCase());
