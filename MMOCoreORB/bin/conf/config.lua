@@ -290,6 +290,41 @@ Core3 = {
 		PlayerBountyCooldownTime = 86400000, -- Cooldown time in milliseconds (default 24 hours)
 		MaxBountiesPerJedi = 5, -- Maximum number of concurrent bounty missions per target
 	},
+
+	------ Rare Crystal and Pearl Quality Rolls ------
+	-- Small per-item chance for an ELIGIBLE creature's power crystal / Krayt Dragon pearl to be upgraded to
+	-- Premium or Flawless, in addition to the normal creature-level based quality. Never downgrades.
+	-- One roll per generated item at loot creation only. Chances are fractions: 0.005 = 0.50%, 0.0005 = 0.05%.
+	-- Resolution is 1 in 1,000,000. Invalid values (negative, >1, or sum > 1) disable the feature and log an error.
+	-- An empty EligibleCreatures list enables nothing. Edits take effect on config reload / restart (no rebuild).
+	RareCrystalQuality = {
+		Enabled = true, -- Master switch (set true on Test Center to test)
+		PowerCrystalsEnabled = true,
+		KraytDragonPearlsEnabled = true,
+		PremiumChance = 0.005,
+		FlawlessChance = 0.0005,
+		EnableUpgradeLogging = true, -- logs [RARE-CRYSTAL-QUALITY] only for successful upgrades
+
+		-- Creature template names (all must match; creatures AND zone/interior restrictions are combined)
+		EligibleCreatures = {
+			"hoth_wampa", "hoth_wampa_t2", "hoth_wampa_t3", "hoth_wampa_t4",
+			"hoth_elder_wampa", "hoth_elder_wampa_t2", "hoth_elder_wampa_t3", "hoth_elder_wampa_t4",
+		},
+		-- Zone names; empty = any zone (creature list still applies)
+		EligibleZones = { "hoth" },
+		-- true = creature must be inside a building cell (Wampa Ice Caves are interiors; open-world wampas are not)
+		RequireInterior = true,
+	},
+
+	------ Holiday Login Rewards (Bellum Gero) ------
+	-- Master switch for the reusable holiday login reward framework. DEFAULT OFF: nothing is assigned or recorded
+	-- until an administrator sets Enabled = true (normally in conf/config-local.lua) AND has run
+	-- sql/updates/bg_holiday_rewards_001.sql. Event definitions (dates, rewards) live in scripts/managers/holiday_rewards/holiday_events.lua,
+	-- with optional per-server overrides in conf/holiday_events-local.lua.
+	HolidayRewards = {
+		Enabled = true,
+		LogClaims = true, -- log [HolidayRewards] assignments and claim state changes (never logs per-login noise)
+	},
 }
 
 -- NOTE: conf/config-local.lua is parsed after this file if it exists

@@ -17,6 +17,7 @@
 #include "templates/tangible/SharedStructureObjectTemplate.h"
 #include "server/zone/managers/vendor/VendorManager.h"
 #include "server/zone/managers/vendor/VendorPackupManager.h"
+#include "server/zone/managers/holidayreward/HolidayRewardManager.h"
 #include "server/zone/managers/frs/FrsManager.h"
 #include "server/chat/ChatManager.h"
 #include "server/chat/room/ChatRoom.h"
@@ -1857,6 +1858,21 @@ void PlayerObjectImplementation::notifyOnline() {
 
 			SkillModManager::instance()->reconcileCampOwnerSkillMods(owner);
 		}, "CampOwnerModLoginReconcile", "slowQueue");
+	}
+
+	// Bellum Gero holiday login rewards: the character has just entered the game, so this is the moment the first
+	// character of an eligible account is designated as the event's reward recipient. A no-op (no database access)
+	// unless the feature is enabled and an event is active; any failure here must never affect the login.
+	// Holiday reward windows are never carried across a login. A window left open when the player disconnected (or the server
+	// restarted) is saved with the player and would otherwise be re-sent below as a dead window whose answer is ignored, and it
+	// would also make the duplicate-window check refuse the fresh one. The selection is always re-offered by the hook below.
+	removeSuiBoxType(SuiWindowType::HOLIDAY_REWARD_SELECT);
+	removeSuiBoxType(SuiWindowType::HOLIDAY_REWARD_CONFIRM);
+
+	try {
+		HolidayRewardManager::instance()->onPlayerOnline(getAccountID(), playerCreature->getObjectID());
+	} catch (...) {
+		Logger::console.error("[HolidayRewards] login hook failed; login continues");
 	}
 
 	resetSessionStats(true);

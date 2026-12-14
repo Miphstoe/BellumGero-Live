@@ -22,7 +22,8 @@ hoth_wampa = Creature:new {
 	boneAmount = 750,
 	milk = 0,
 	dnaDropChance = 10,
-	tamingChance = 0,
+	-- Baby Wampa: tamingChance > 0 lets lair/dynamic spawns roll this template as a tameable baby (~5%/roll: random(500) < 25). Adults are never tameable.
+	tamingChance = 0.25,
 	ferocity = 0,
 	pvpBitmask = AGGRESSIVE + ATTACKABLE + ENEMY,
 	creatureBitmask = KILLER + STALKER,
