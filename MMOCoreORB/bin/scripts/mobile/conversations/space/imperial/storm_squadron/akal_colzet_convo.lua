@@ -259,3 +259,5 @@ akal_colzet_convo_template_not_right_now = ConvoScreen:new {
 }
 akal_colzet_convo_template:addScreen(akal_colzet_convo_template_not_right_now);
 
+
+addConversationTemplate("akal_colzet_convo_template", akal_colzet_convo_template);

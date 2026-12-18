@@ -259,3 +259,5 @@ dravis_convo_template_not_right_now = ConvoScreen:new {
 }
 dravis_convo_template:addScreen(dravis_convo_template_not_right_now);
 
+
+addConversationTemplate("dravis_convo_template", dravis_convo_template);

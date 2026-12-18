@@ -259,3 +259,5 @@ da_la_socuna_convo_template_not_right_now = ConvoScreen:new {
 }
 da_la_socuna_convo_template:addScreen(da_la_socuna_convo_template_not_right_now);
 
+
+addConversationTemplate("da_la_socuna_convo_template", da_la_socuna_convo_template);

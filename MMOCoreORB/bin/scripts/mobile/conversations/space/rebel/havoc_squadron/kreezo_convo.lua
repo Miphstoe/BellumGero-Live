@@ -259,3 +259,5 @@ kreezo_convo_template_not_right_now = ConvoScreen:new {
 }
 kreezo_convo_template:addScreen(kreezo_convo_template_not_right_now);
 
+
+addConversationTemplate("kreezo_convo_template", kreezo_convo_template);

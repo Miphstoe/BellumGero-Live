@@ -259,3 +259,5 @@ hakassha_sireen_convo_template_not_right_now = ConvoScreen:new {
 }
 hakassha_sireen_convo_template:addScreen(hakassha_sireen_convo_template_not_right_now);
 
+
+addConversationTemplate("hakassha_sireen_convo_template", hakassha_sireen_convo_template);

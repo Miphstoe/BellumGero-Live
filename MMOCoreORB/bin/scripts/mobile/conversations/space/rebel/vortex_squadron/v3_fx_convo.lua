@@ -259,3 +259,5 @@ v3_fx_convo_template_not_right_now = ConvoScreen:new {
 }
 v3_fx_convo_template:addScreen(v3_fx_convo_template_not_right_now);
 
+
+addConversationTemplate("v3_fx_convo_template", v3_fx_convo_template);
