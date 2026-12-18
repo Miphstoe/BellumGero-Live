@@ -630,6 +630,9 @@ hoth = {
 		{name = "Generator Ridge Shuttleport", x = 4506.0, z = 87.8, y = 1164.0, interplanetaryTravelAllowed = 1, incomingTravelAllowed = 1, landingRange = 3},
 	},
 
+	-- Hoth has no space zone in the stock client, so launch near the Endor station.
+	jtlLaunchPoint = {"space_endor", -5300, -1500, 5250},
+
 	badgeAreas = {
 	},
 
@@ -670,6 +673,9 @@ taanab = {
 		{name = "Pandath Starport", x = 2117.8, z = 45.0, y = 5379.6, interplanetaryTravelAllowed = 1, incomingTravelAllowed = 1, landingRange = 3},
 		{name = "Starhunter Station", x = 3592.2, z = 31.7, y = -5404.6, interplanetaryTravelAllowed = 1, incomingTravelAllowed = 1, landingRange = 3},
 	},
+
+	-- Taanab has no space zone in the stock client, so launch near the Naboo station.
+	jtlLaunchPoint = {"space_naboo", -2500, 900, -6500},
 
 	badgeAreas = {
 	},

@@ -43,6 +43,7 @@ includeFile("space/ship_components/ship_interior_component_menu_component.lua")
 	Conversation Handlers
 ]]
 
+includeFile("space/conversations/squadronTrainerHandler.lua")
 includeFile("space/conversations/defaultShipConvoHandler.lua")
 includeFile("space/conversations/chassisDealerConvoHandler.lua")
 
@@ -79,9 +80,11 @@ includeFile("space/conversations/neutral/corsec_squadron/rheaConvoHandler.lua")
 
 -- Smuggler
 includeFile("space/SmugglerSquadronScreenplay.lua")
+includeFile("space/conversations/neutral/smuggler_squadron/dravisConvoHandler.lua")
 
 -- RSF
 includeFile("space/RsfSquadronScreenplay.lua")
+includeFile("space/conversations/neutral/rsf_squadron/dingeConvoHandler.lua")
 
 
 -- Rebel
@@ -89,12 +92,15 @@ includeFile("space/conversations/rebel/jPaiBrekConvoHandler.lua")
 
 -- Crimson Phoenix
 includeFile("space/CrimsonPhoenixSquadronScreenplay.lua")
+includeFile("space/conversations/rebel/crimson_phoenix_squadron/daLaSocunaConvoHandler.lua")
 
 -- Havoc
 includeFile("space/HavocSquadronScreenplay.lua")
+includeFile("space/conversations/rebel/havoc_squadron/kreezoConvoHandler.lua")
 
 -- Vortex
 includeFile("space/VortexSquadronScreenplay.lua")
+includeFile("space/conversations/rebel/vortex_squadron/v3FxConvoHandler.lua")
 
 
 -- Imperial
@@ -102,12 +108,15 @@ includeFile("space/conversations/imperial/imperialBrokerConvoHandler.lua")
 
 -- Black Epsilon
 includeFile("space/BlackEpsilonSquadronScreenplay.lua")
+includeFile("space/conversations/imperial/black_epsilon_squadron/hakasshaSireenConvoHandler.lua")
 
 -- Imperial Inquisition
 includeFile("space/InquisitionSquadronScreenplay.lua")
+includeFile("space/conversations/imperial/inquisition_squadron/barnSinkkoConvoHandler.lua")
 
 -- Storm
 includeFile("space/StormSquadronScreenplay.lua")
+includeFile("space/conversations/imperial/storm_squadron/akalColzetConvoHandler.lua")
 
 
 -- Spawning Sub Folder

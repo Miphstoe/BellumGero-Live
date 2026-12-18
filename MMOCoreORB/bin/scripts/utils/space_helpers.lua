@@ -420,13 +420,34 @@ function SpaceHelpers:surrenderPilot(pPlayer)
 	if (pilotSquadron == CORSEC_SQUADRON or pilotSquadron == SMUGGLER_SQUADRON or pilotSquadron == RSF_SQUADRON) then
 		pilotProfession = "neutralPilot"
 
-		-- All the Space Quests need to be reset here
-		CorsecSquadronScreenplay:resetRheaQuests(pPlayer)
-
+		-- Reset the squadron's space quests
+		if (pilotSquadron == CORSEC_SQUADRON) then
+			CorsecSquadronScreenplay:resetRheaQuests(pPlayer)
+		elseif (pilotSquadron == SMUGGLER_SQUADRON) then
+			SmugglerSquadronScreenplay:resetQuests(pPlayer)
+		elseif (pilotSquadron == RSF_SQUADRON) then
+			RsfSquadronScreenplay:resetQuests(pPlayer)
+		end
 	elseif (pilotSquadron == BLACK_EPSILON_SQUADRON or pilotSquadron == STORM_SQUADRON or pilotSquadron == INQUISITION_SQUADRON) then
 		pilotProfession = "imperialPilot"
+
+		if (pilotSquadron == BLACK_EPSILON_SQUADRON) then
+			BlackEpsilonSquadronScreenplay:resetQuests(pPlayer)
+		elseif (pilotSquadron == STORM_SQUADRON) then
+			StormSquadronScreenplay:resetQuests(pPlayer)
+		elseif (pilotSquadron == INQUISITION_SQUADRON) then
+			InquisitionSquadronScreenplay:resetQuests(pPlayer)
+		end
 	elseif (pilotSquadron == HAVOC_SQUADRON or pilotSquadron == VORTEX_SQUADRON or pilotSquadron == CRIMSON_PHOENIX_SQUADRON) then
 		pilotProfession = "rebelPilot"
+
+		if (pilotSquadron == HAVOC_SQUADRON) then
+			HavocSquadronScreenplay:resetQuests(pPlayer)
+		elseif (pilotSquadron == VORTEX_SQUADRON) then
+			VortexSquadronScreenplay:resetQuests(pPlayer)
+		elseif (pilotSquadron == CRIMSON_PHOENIX_SQUADRON) then
+			CrimsonPhoenixSquadronScreenplay:resetQuests(pPlayer)
+		end
 	end
 
 	local pilotSkills = self.pilotSkills[pilotProfession]

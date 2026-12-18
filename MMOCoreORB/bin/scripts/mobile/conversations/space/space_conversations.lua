@@ -53,3 +53,31 @@ includeFile("conversations/space/greeters/kess_yarrow_convo.lua")
 
 -- Corsec Squadron
 includeFile("conversations/space/neutral/corsec_squadron/rhea_convo.lua")
+
+-- Smuggler Squadron
+includeFile("conversations/space/neutral/smuggler_squadron/dravis_convo.lua")
+
+-- RSF Squadron
+includeFile("conversations/space/neutral/rsf_squadron/dinge_convo.lua")
+
+-- Rebel Pilot
+
+-- Crimson Phoenix Squadron
+includeFile("conversations/space/rebel/crimson_phoenix_squadron/da_la_socuna_convo.lua")
+
+-- Havoc Squadron
+includeFile("conversations/space/rebel/havoc_squadron/kreezo_convo.lua")
+
+-- Vortex Squadron
+includeFile("conversations/space/rebel/vortex_squadron/v3_fx_convo.lua")
+
+-- Imperial Pilot
+
+-- Black Epsilon Squadron
+includeFile("conversations/space/imperial/black_epsilon_squadron/hakassha_sireen_convo.lua")
+
+-- Imperial Inquisition Squadron
+includeFile("conversations/space/imperial/inquisition_squadron/barn_sinkko_convo.lua")
+
+-- Storm Squadron
+includeFile("conversations/space/imperial/storm_squadron/akal_colzet_convo.lua")
