@@ -850,6 +850,8 @@ includeFile("static_spawns/hoth_rebel_shuttle.lua")
 includeFile("static_spawns/hoth_bg_hub.lua")
 includeFile("static_spawns/taanab_bg_hub.lua")
 includeFile("static_spawns/taanab_static_spawns.lua")
+includeFile("static_spawns/taanab_starship_terminals.lua")
+includeFile("static_spawns/shuttleport_starship_terminals.lua")
 
 -- Painting Exchange Vendor
 includeFile("bellum/painting_exchange_vendor.lua")

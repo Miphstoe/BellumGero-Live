@@ -51,7 +51,7 @@ norulac_enforcer = Creature:new {
 			groups = {
 				{group = "taanab_norulac_loot", chance = 10000000}
 			},
-			lootChance = 2000000
+			lootChance = 500000
 		},
 		{
 			groups = {

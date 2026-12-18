@@ -11,6 +11,7 @@
 #include "server/zone/packets/object/ObjectMenuResponse.h"
 #include "server/zone/objects/creature/CreatureObject.h"
 #include "server/zone/objects/installation/InstallationObject.h"
+#include "server/zone/managers/radial/RadialOptions.h"
 #include "server/zone/managers/structure/StructureManager.h"
 #include "server/zone/objects/intangible/PetControlDevice.h"
 #include "server/zone/managers/creature/PetManager.h"
@@ -29,6 +30,9 @@ void InstallationObjectMenuComponent::fillObjectMenuResponse(SceneObject* sceneO
 	menuResponse->addRadialMenuItemToRadialID(118, 124, 3, "@player_structure:management_status"); //Status
 	menuResponse->addRadialMenuItemToRadialID(118, 129, 3, "@player_structure:management_pay"); //Pay Maintenance
 	// NEW:
+	if (installation->isHarvesterObject() || installation->isGeneratorObject())
+		menuResponse->addRadialMenuItemToRadialID(118, RadialOptions::SERVER_MENU1, 3, "Retrieve All Resources");
+
 	menuResponse->addRadialMenuItemToRadialID(118, 70, 3, "@player_structure:take_maintenance"); // Withdraw Maintenance
 	ManagedReference<SceneObject*> datapad = player->getSlottedObject("datapad");
 	if(datapad != nullptr) {
@@ -111,6 +115,11 @@ int InstallationObjectMenuComponent::handleObjectMenuSelect(SceneObject* sceneOb
 
 	case 123:
 		installation->sendPermissionListTo(player, "HOPPER");
+		break;
+
+	case RadialOptions::SERVER_MENU1:
+		if (installation->isHarvesterObject() || installation->isGeneratorObject())
+			installation->retrieveAllResources(player);
 		break;
 
 
