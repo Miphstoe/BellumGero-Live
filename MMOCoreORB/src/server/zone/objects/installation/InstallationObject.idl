@@ -233,6 +233,8 @@ class InstallationObject extends StructureObject {
 	@preLocked
 	public native void setHopperSizeMax(float size);
 
+	public native void retrieveAllResources(CreatureObject player);
+
 	@local
 	@preLocked
 	public native void setExtractionRate(float rate);
