@@ -259,3 +259,5 @@ dinge_convo_template_not_right_now = ConvoScreen:new {
 }
 dinge_convo_template:addScreen(dinge_convo_template_not_right_now);
 
+
+addConversationTemplate("dinge_convo_template", dinge_convo_template);

@@ -259,3 +259,5 @@ barn_sinkko_convo_template_not_right_now = ConvoScreen:new {
 }
 barn_sinkko_convo_template:addScreen(barn_sinkko_convo_template_not_right_now);
 
+
+addConversationTemplate("barn_sinkko_convo_template", barn_sinkko_convo_template);
