@@ -325,6 +325,12 @@ Core3 = {
 		Enabled = true,
 		LogClaims = true, -- log [HolidayRewards] assignments and claim state changes (never logs per-login noise)
 	},
+
+	------ JTL Config ------
+	JTL = {
+		JTLEnabled = true, -- Required for JTL conversations (squadron trainers, brokers, greeters)
+		LaunchFromDevice = false, -- Launching into space only from physical starport launchpads
+	},
 }
 
 -- NOTE: conf/config-local.lua is parsed after this file if it exists
