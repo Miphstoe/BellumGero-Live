@@ -321,6 +321,13 @@ public:
 
 		// BG: /dropinventory
 		DROP_INVENTORY_CONFIRM				= 1212,
+
+		// BG: jewelry socket attachment selector
+		JEWELRY_APPLY_ATTACHMENT			= 1213,
+
+		// BG: Holiday Login Rewards
+		HOLIDAY_REWARD_SELECT				= 1214,
+		HOLIDAY_REWARD_CONFIRM				= 1215,
 	};
 };
 

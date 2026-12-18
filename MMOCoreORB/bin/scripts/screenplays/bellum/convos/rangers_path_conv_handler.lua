@@ -3,7 +3,7 @@
 
 	This handler delegates quest state and rewards to the screenplay so that:
 	- stage progression stays authoritative in one place
-	- the final reward cannot be duplicated
+	- the final reward can only be claimed once per run
 	- final completion remains gated behind Talren Voss
 ]]
 
@@ -14,11 +14,15 @@ function RangersPathConvoHandler:getScreenForPlayer(pPlayer)
 		return "intro"
 	end
 
-	if (RangersPath:isRewarded(pPlayer)) then
+	if (RangersPath:isCompleted(pPlayer)) then
+		if (RangersPath:getCooldownRemaining(pPlayer) > 0) then
+			return "on_cooldown"
+		end
+
 		return "already_completed"
 	end
 
-	if (RangersPath:hasFinalObjectiveComplete(pPlayer) or RangersPath:isCompleted(pPlayer)) then
+	if (RangersPath:hasFinalObjectiveComplete(pPlayer)) then
 		return "final_completion"
 	end
 
@@ -45,7 +49,13 @@ function RangersPathConvoHandler:getInitialScreen(pPlayer, pNpc, pConvTemplate)
 	end
 
 	local convoTemplate = LuaConversationTemplate(pConvTemplate)
-	return convoTemplate:getScreen(self:getScreenForPlayer(pPlayer))
+	local screenID = self:getScreenForPlayer(pPlayer)
+
+	if (screenID == "on_cooldown") then
+		RangersPath:sendCooldownMessage(pPlayer)
+	end
+
+	return convoTemplate:getScreen(screenID)
 end
 
 function RangersPathConvoHandler:runScreenHandlers(pConvTemplate, pPlayer, pNpc, selectedOption, pConvScreen)
@@ -105,7 +115,7 @@ function RangersPathConvoHandler:tryCompleteStage(pPlayer, stage)
 		return false
 	end
 
-	if (RangersPath:isRewarded(pPlayer)) then
+	if (RangersPath:isCompleted(pPlayer)) then
 		CreatureObject(pPlayer):sendSystemMessage("You have already completed The Ranger's Path.")
 		return false
 	end
@@ -128,7 +138,7 @@ function RangersPathConvoHandler:tryGiveReward(pPlayer)
 		return false
 	end
 
-	if (RangersPath:isRewarded(pPlayer)) then
+	if (RangersPath:isCompleted(pPlayer)) then
 		CreatureObject(pPlayer):sendSystemMessage("You have already claimed the Ranger's Path reward.")
 		return false
 	end

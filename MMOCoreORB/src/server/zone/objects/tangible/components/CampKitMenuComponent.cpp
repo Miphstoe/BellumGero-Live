@@ -18,6 +18,7 @@
 #include "server/zone/objects/area/CampSiteActiveArea.h"
 #include "server/zone/objects/tangible/terminal/Terminal.h"
 #include "templates/faction/Factions.h"
+#include "server/zone/managers/skill/SkillModManager.h"
 
 // #define DEBUG_CAMPS
 
@@ -302,6 +303,9 @@ int CampKitMenuComponent::handleObjectMenuSelect(SceneObject* sceneObject, Creat
 		}
 
 		campObject->addActiveArea(campArea);
+
+		// Owner-only bonus (no-op unless the camp template defines ownerSkillMods); lasts while the camp is deployed
+		SkillModManager::instance()->applyCampOwnerSkillMods(player, campStructureData);
 
 		player->sendSystemMessage("@camp:camp_complete");
 

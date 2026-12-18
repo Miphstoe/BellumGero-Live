@@ -208,8 +208,14 @@ class LootManager extends ManagedService implements Logger {
 	@local
 	public native void setRandomLootValues(@dereferenced TransactionLog trx, TangibleObject prototype, final LootItemTemplate templateObject, int level, float excMod);
 
+	// Optional rare Premium/Flawless quality roll for eligible power crystals and Krayt Dragon pearls.
 	@local
-	public native TangibleObject createLootObject(@dereferenced TransactionLog trx, final LootItemTemplate templateObject, int level, boolean maxCondition = false);
+	private native void applyRareCrystalQuality(@dereferenced TransactionLog trx, TangibleObject prototype, final LootItemTemplate templateObject);
+
+	@local
+	// objectID = 0 (default) keeps the existing behaviour: a fresh object id is allocated. A non-zero id (Holiday Login Rewards)
+	// creates the object with that pre-allocated id so an interrupted delivery can be reconciled by id.
+	public native TangibleObject createLootObject(@dereferenced TransactionLog trx, final LootItemTemplate templateObject, int level, boolean maxCondition = false, unsigned long objectID = 0);
 
 	@local
 	public native TangibleObject createShipComponent(@dereferenced TransactionLog trx, final LootItemTemplate templateObject);

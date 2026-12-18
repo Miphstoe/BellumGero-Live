@@ -727,6 +727,12 @@ object_draft_schematic_scout_shared_item_camp_luxury = SharedDraftSchematicObjec
 
 ObjectTemplates:addClientTemplate(object_draft_schematic_scout_shared_item_camp_luxury, "object/draft_schematic/scout/shared_item_camp_luxury.iff")
 
+object_draft_schematic_scout_shared_item_camp_elite_hunters = SharedDraftSchematicObjectTemplate:new {
+	clientTemplateFileName = "object/draft_schematic/scout/shared_item_camp_elite_hunters.iff"
+}
+
+ObjectTemplates:addClientTemplate(object_draft_schematic_scout_shared_item_camp_elite_hunters, "object/draft_schematic/scout/shared_item_camp_elite_hunters.iff")
+
 object_draft_schematic_scout_shared_item_camp_multi = SharedDraftSchematicObjectTemplate:new {
 	clientTemplateFileName = "object/draft_schematic/scout/shared_item_camp_multi.iff"
 	--Data below here is deprecated and loaded from the tres, keeping for easy lookups

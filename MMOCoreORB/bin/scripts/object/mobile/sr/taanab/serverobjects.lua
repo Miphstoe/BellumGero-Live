@@ -1,0 +1,6 @@
+includeFile("mobile/sr/taanab/tanrat_desert.lua")
+includeFile("mobile/sr/taanab/tanrat_feral.lua")
+includeFile("mobile/sr/taanab/tanrat_giant.lua")
+includeFile("mobile/sr/taanab/tanrat_legendary.lua")
+includeFile("mobile/sr/taanab/tanrat_mythic.lua")
+includeFile("mobile/sr/taanab/tanrat_whelp.lua")

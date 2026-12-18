@@ -17,6 +17,8 @@
 #include "server/zone/Zone.h"
 #include "server/zone/objects/area/events/CampAbandonTask.h"
 #include "server/zone/objects/area/events/CampDespawnTask.h"
+#include "server/zone/managers/skill/SkillModManager.h"
+#include "templates/building/CampStructureTemplate.h"
 
 void CampSiteActiveAreaImplementation::initializeTransientMembers() {
 	ActiveAreaImplementation::initializeTransientMembers();
@@ -269,8 +271,12 @@ bool CampSiteActiveAreaImplementation::despawnCamp() {
 
 	tlocker.release();
 
-	if(campOwner != nullptr)
+	if(campOwner != nullptr) {
 		campOwner->dropObserver(ObserverEventType::STARTCOMBAT, campObserver);
+
+		// The owner bonus lasts as long as the camp is deployed; it ends here
+		SkillModManager::instance()->removeCampOwnerSkillMods(campOwner);
+	}
 
 	if (camp != nullptr) {
 		if(camp->getZone() == nullptr)
@@ -324,6 +330,8 @@ void CampSiteActiveAreaImplementation::assumeOwnership(CreatureObject* player) {
 		return;
 	}
 
+	ManagedReference<CreatureObject*> previousOwner = campOwner;
+
 	Locker clocker(campOwner, _this.getReferenceUnsafeStaticCast());
 
 	auto zone = this->zone;
@@ -342,6 +350,9 @@ void CampSiteActiveAreaImplementation::assumeOwnership(CreatureObject* player) {
 
 	// Cross lock the new owner
 	Locker clocker2(player, _this.getReferenceUnsafeStaticCast());
+
+	// The previous owner loses the owner bonus
+	SkillModManager::instance()->removeCampOwnerSkillMods(previousOwner);
 
 	setOwner(player);
 
@@ -389,6 +400,9 @@ void CampSiteActiveAreaImplementation::assumeOwnership(CreatureObject* player) {
 		campName += "'s Camp";
 		terminal->setCustomObjectName(campName, true);
 	}
+
+	// New owner gains the owner bonus for as long as the camp is deployed (exact-set, cannot stack)
+	SkillModManager::instance()->applyCampOwnerSkillMods(player, campStructureData.get());
 
 	player->sendSystemMessage("@camp:assuming_ownership"); //You assume ownership of the camp.
 }

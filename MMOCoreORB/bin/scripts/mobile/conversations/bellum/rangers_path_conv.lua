@@ -227,7 +227,7 @@ rangersPathConvoTemplate:addScreen(final_completion)
 claim_reward = ConvoScreen:new {
 	id = "claim_reward",
 	leftDialog = "",
-	customDialogText = "Take these credits and this creature survey tool. They are not decoration. They are responsibility. Use them like a ranger should.",
+	customDialogText = "Take what you have earned. It is not decoration. It is responsibility. Use it like a ranger should.",
 	stopConversation = "true",
 	options = {}
 }
@@ -236,11 +236,23 @@ rangersPathConvoTemplate:addScreen(claim_reward)
 already_completed = ConvoScreen:new {
 	id = "already_completed",
 	leftDialog = "",
-	customDialogText = "You have already proven yourself on this path. Keep your senses sharp, your camp quiet, and your promises kept. The frontier always watches.",
+	customDialogText = "You have already proven yourself on this path. Keep your senses sharp, your camp quiet, and your promises kept. The frontier always watches. If you would walk the path again, the trail is open.",
+	stopConversation = "false",
+	options = {
+		{"I want to walk the Ranger's Path again.", "accept_quest"},
+		{"Not today.", "goodbye"},
+	}
+}
+rangersPathConvoTemplate:addScreen(already_completed)
+
+on_cooldown = ConvoScreen:new {
+	id = "on_cooldown",
+	leftDialog = "",
+	customDialogText = "You have only just come off the trail. Rest, mend your gear, and let the land settle. Return later if you would walk the path again.",
 	stopConversation = "true",
 	options = {}
 }
-rangersPathConvoTemplate:addScreen(already_completed)
+rangersPathConvoTemplate:addScreen(on_cooldown)
 
 refresh_waypoint = ConvoScreen:new {
 	id = "refresh_waypoint",

@@ -8,6 +8,8 @@
 
 #include "engine/engine.h"
 
+class CampStructureTemplate;
+
 namespace server {
 namespace zone {
 namespace objects {
@@ -52,6 +54,7 @@ public:
 	const static int STRUCTURE = 0x1002; /// From Structures creature is in
 	const static int CITY = 0x1003; // From Cities
 	const static int DROID = 0x1004; // From medical droid modules
+	const static int CAMPOWNER = 0x1005; /// Owner-only bonus from a deployed camp; follows the camp, not the player's position
 
 	// Temp Mod
 	const static int TEMPORARYMOD = 0x10000;
@@ -82,6 +85,12 @@ public:
 	void verifyWearableSkillMods(CreatureObject* creature);
 
 	void verifyStructureSkillMods(TangibleObject* tano);
+
+	// Camp owner bonus (CAMPOWNER group, used only by this feature). Applied while the owner has a deployed camp
+	// whose template defines ownerSkillMods, independent of distance from the camp.
+	void applyCampOwnerSkillMods(CreatureObject* player, const CampStructureTemplate* campTemplate);
+	void removeCampOwnerSkillMods(CreatureObject* player);
+	void reconcileCampOwnerSkillMods(CreatureObject* player);
 
 	void verifySkillBoxSkillMods(CreatureObject* creature);
 

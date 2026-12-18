@@ -1356,6 +1356,7 @@ schematics = {
 	{path="object/draft_schematic/scout/item_camp_quality.iff"},
 	{path="object/draft_schematic/scout/item_camp_elite.iff"},
 	{path="object/draft_schematic/scout/item_camp_luxury.iff"},
+	{path="object/draft_schematic/scout/item_camp_elite_hunters.iff"},
 	{path="object/draft_schematic/scout/item_trap_drowsy_dart.iff"},
 	{path="object/draft_schematic/scout/item_trap_melee_def_1.iff"},
 	{path="object/draft_schematic/scout/item_trap_enraging_spur.iff"},
