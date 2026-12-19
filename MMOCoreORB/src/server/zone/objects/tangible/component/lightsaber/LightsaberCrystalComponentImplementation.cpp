@@ -18,6 +18,27 @@
 #include "server/zone/managers/loot/LootManager.h"
 #include "server/zone/ZoneServer.h"
 
+// Custom named color crystal blade colors, taken from the client palette
+// palette/wp_lightsaber.pal: index 35 is #ffffff and index 37 is #070707.
+namespace {
+	const int TEARS_OF_THE_SUN_COLOR = 35;
+	const int TEARS_OF_THE_MOON_COLOR = 37;
+
+	bool isCustomNamedCrystalColor(int color) {
+		return color == TEARS_OF_THE_SUN_COLOR || color == TEARS_OF_THE_MOON_COLOR;
+	}
+
+	String getCustomNamedCrystalColorLabel(int color) {
+		if (color == TEARS_OF_THE_SUN_COLOR)
+			return "Pure White";
+
+		if (color == TEARS_OF_THE_MOON_COLOR)
+			return "Pure Black";
+
+		return "";
+	}
+}
+
 void LightsaberCrystalComponentImplementation::initializeTransientMembers() {
 	ComponentImplementation::initializeTransientMembers();
 
@@ -303,9 +324,15 @@ void LightsaberCrystalComponentImplementation::fillAttributeList(AttributeListMe
 		}
 
 		if (getColor() != 31) {
-			StringBuffer str3;
-			str3 << "@jedi_spam:saber_color_" << getColor();
-			alm->insertAttribute("color", str3);
+			const String customColorLabel = getCustomNamedCrystalColorLabel(getColor());
+
+			if (!customColorLabel.isEmpty()) {
+				alm->insertAttribute("color", customColorLabel);
+			} else {
+				StringBuffer str3;
+				str3 << "@jedi_spam:saber_color_" << getColor();
+				alm->insertAttribute("color", str3);
+			}
 		} else {
 			if (ownerID != 0 || player->isPrivileged()) {
 				alm->insertAttribute("mindamage", damage);
@@ -441,16 +468,10 @@ void LightsaberCrystalComponentImplementation::tuneCrystal(CreatureObject* playe
 		ownerID = player->getObjectID();
 		ownerName = player->getDisplayedName();
 
-		// Color code is lime green.
-		String tuneName = StringIdManager::instance()->getStringId(objectName.getFullPath().hashCode()).toString();
-		if (getCustomObjectName().toString().contains("(Epic)"))
-			tuneName = "\\#00FF00" + tuneName + " (Epic) (tuned)\\#.";
-		else if (getCustomObjectName().toString().contains("(Exceptional)"))
-			tuneName = "\\#00FF00" + tuneName + " (Exceptional) (tuned)\\#.";
-		else if (getCustomObjectName().toString().contains("(Legendary)"))
-			tuneName = "\\#00FF00" + tuneName + " (Legendary) (tuned)\\#.";
-		else
-			tuneName = "\\#00FF00" + tuneName + " (tuned)\\#.";
+		// Color code is lime green. Use the displayed name so named crystals
+		// keep their crystal name after tuning.
+		String tuneName = getDisplayedName();
+		tuneName = "\\#00FF00" + tuneName + " (tuned)\\#.";
 
 		setCustomObjectName(tuneName, true);
 		player->notifyObservers(ObserverEventType::TUNEDCRYSTAL, _this.getReferenceUnsafeStaticCast(), 0);
@@ -470,7 +491,8 @@ void LightsaberCrystalComponentImplementation::updateCraftingValues(CraftingValu
 
 		if (colorMax != 31) {
     		// Honor whatever the loot item rolled, clamped to 0..30.
-    		int finalColor = Math::min(Math::max(color, 0), 30);
+    		// Keep the custom white/black named crystal colors as rolled.
+    		int finalColor = isCustomNamedCrystalColor(color) ? color : Math::min(Math::max(color, 0), 30);
     		setColor(finalColor);
     		updateCrystal(finalColor);
 		} else {

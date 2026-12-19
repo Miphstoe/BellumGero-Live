@@ -153,6 +153,7 @@ static const std::vector<String> SKIPPED_LOOT_GROUPS = {
 	"holocron_dark",
 	"looted_container",
     "color_crystals",
+    "named_color_crystals",
     "power_crystals",
     "droid_foundry_components",
     "droid_foundry_kill_components_generic",
@@ -587,6 +588,18 @@ static bool isForceCrystalTemplate(const String& tmpl) {
     return tmpl == "object/tangible/component/weapon/lightsaber/lightsaber_module_force_crystal.iff";
 }
 
+// Custom named color crystals, using blade palette indexes from
+// palette/wp_lightsaber.pal (35 = #ffffff, 37 = #070707).
+static String resolveCustomNamedCrystalName(int colorIdx) {
+    if (colorIdx == 35)
+        return "Tears of the Sun";
+
+    if (colorIdx == 37)
+        return "Tears of the Moon";
+
+    return "";
+}
+
 static void maybeRenameForceColorCrystal(
     TangibleObject* prototype,
     const LootItemTemplate* itemTemplate,
@@ -603,12 +616,18 @@ static void maybeRenameForceColorCrystal(
     // (No has-check needed: if missing, getCurrentValue("color") returns 0 and we won't rename.)
     const int colorIdx = (int)lootValues.getCurrentValue("color");
 
-    // Only the named/special range you already use in force_color_crystal_special.lua
-    if (colorIdx < 12 || colorIdx > 30)
-        return;
+    UnicodeString disp;
 
-    // Resolve the display name from client strings, e.g., "Sunrider's Destiny"
-    const UnicodeString disp = resolveSaberColorName(colorIdx);
+    const String customName = resolveCustomNamedCrystalName(colorIdx);
+    if (!customName.isEmpty()) {
+        disp = UnicodeString(customName);
+    } else if (colorIdx >= 12 && colorIdx <= 30) {
+        // Resolve the display name from client strings, e.g., "Sunrider's Destiny"
+        disp = resolveSaberColorName(colorIdx);
+    } else {
+        return;
+    }
+
     if (disp.isEmpty())
         return; // missing string -> leave default name
 

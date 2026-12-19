@@ -11,7 +11,7 @@ event_rare = {
         { itemTemplate = "sea_removal_tool",                weight = 1000000 },
         { itemTemplate = "bestine_quest_imp_banner",        weight = 1000000 },
         { itemTemplate = "rebel_banner",                    weight = 1000000 },
-        { itemTemplate = "force_color_crystal_special",     weight = 1000000 },
+        { itemTemplate = "named_color_crystals",            weight = 1000000 },
         { itemTemplate = "clonetrooper_armor_schematics",   weight = 1000000 },
         { itemTemplate = "blasterfist_schematic",           weight = 1000000 },
         { itemTemplate = "bounty_hunter_armor_schematics",  weight = 1000000 },
