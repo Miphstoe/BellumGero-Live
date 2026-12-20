@@ -133,6 +133,11 @@ class CityRegion extends ManagedObject implements Logger {
 	@dereferenced
 	protected SortedVector<SceneObject> citySkillTrainers;
 
+	// BG Faction XP Exchange: Requisitions Officers. Kept apart from citySkillTrainers on purpose so they never count toward the
+	// trainer limit, are never charged maintenance and are never culled by cleanupTrainers() when the city rank drops.
+	@dereferenced
+	protected SortedVector<SceneObject> cityRequisitionOfficers;
+
 	@dereferenced
 	protected SortedVector<SceneObject> cityFactionTroops;
 
@@ -647,6 +652,35 @@ class CityRegion extends ManagedObject implements Logger {
 	public void addSkillTrainer(SceneObject trainer) {
 		citySkillTrainers.put(trainer);
 	}
+
+	@preLocked
+	public void addRequisitionOfficer(SceneObject officer) {
+		cityRequisitionOfficers.put(officer);
+	}
+
+	@preLocked
+	public void removeRequisitionOfficer(SceneObject officer) {
+		cityRequisitionOfficers.drop(officer);
+	}
+
+	@dirty
+	public int getRequisitionOfficerCount() {
+		return cityRequisitionOfficers.size();
+	}
+
+	@dirty
+	public boolean containsRequisitionOfficer(SceneObject officer) {
+		return cityRequisitionOfficers.contains(officer);
+	}
+
+	@local
+	@dirty
+	public SceneObject getRequisitionOfficer(int indx) {
+		return cityRequisitionOfficers.get(indx);
+	}
+
+	@preLocked
+	public native void removeAllRequisitionOfficers();
 
 	@preLocked
 	public void addFactionTroop(SceneObject troop) {

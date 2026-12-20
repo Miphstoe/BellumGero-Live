@@ -39,6 +39,7 @@
 
 #include "server/zone/managers/statistics/StatisticsManager.h"
 #include "server/zone/managers/holidayreward/HolidayRewardManager.h"
+#include "server/zone/managers/factionxpexchange/FactionXPExchangeManager.h"
 
 ManagedReference<ZoneServer*> ServerCore::zoneServerRef = nullptr;
 SortedVector<String> ServerCore::arguments;
@@ -765,6 +766,10 @@ void ServerCore::initialize() {
 			// Bellum Gero holiday login rewards: validate event configuration and check the database tables at startup.
 			// Never throws; on any problem the feature stays disabled and logins are unaffected.
 			HolidayRewardManager::instance()->initialize();
+
+			// Bellum Gero faction experience exchange: validate config + tables, schedule reconciliation of interrupted transactions.
+			// Never throws; on any problem the feature stays disabled.
+			FactionXPExchangeManager::instance()->initialize();
 
 			zoneServer->start(zonePort, zoneAllowedConnections);
 		}

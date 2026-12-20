@@ -184,6 +184,10 @@ namespace server {
 		static int getZoneByName(lua_State* L);
 		static int isZoneEnabled(lua_State* L);
 		static int getFactionPointsCap(lua_State* L);
+		static int openFactionXPExchange(lua_State* L);
+		static int isFactionXPExchangeEnabled(lua_State* L);
+		static int isFactionXPExchangeSpaceEnabled(lua_State* L);
+		static int isFactionXPExchangePublicSpawnEnabled(lua_State* L);
 		static int getRegion(lua_State* L);
 		static int forcePeace(lua_State* L);
 		static int getObjectTemplatePathByCRC(lua_State* L);

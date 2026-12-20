@@ -328,6 +328,13 @@ public:
 		// BG: Holiday Login Rewards
 		HOLIDAY_REWARD_SELECT				= 1214,
 		HOLIDAY_REWARD_CONFIRM				= 1215,
+
+		// BG: Faction Experience Exchange
+		FXE_LIST							= 1216,
+		FXE_MODE							= 1217,
+		FXE_AMOUNT							= 1218,
+		FXE_CONFIRM							= 1219,
+		FXE_INFO							= 1220,
 	};
 };
 

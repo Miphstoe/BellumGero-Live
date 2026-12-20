@@ -109,6 +109,8 @@ includeFile("bellum/hot_pirate_kragg_siegebreaker.lua")
 includeFile("bellum/hot_emplacement_turret.lua")
 includeFile("bellum/hot_emplacement_generator.lua")
 includeFile("bellum/hot_emplacement_artillery.lua")
+includeFile("bellum/imperial_requisitions_officer.lua")
+includeFile("bellum/rebel_requisitions_officer.lua")
 -- Holocron Village Vendor (5 Holocrons of Destiny per item)
 includeFile("vendors/holocron_village_vendor.lua")
 

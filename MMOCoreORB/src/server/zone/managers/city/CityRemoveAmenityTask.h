@@ -24,6 +24,10 @@ public:
 
 		if (amenity->isMissionTerminal())
 			city->removeMissionTerminal(amenity);
+		else if (city->containsRequisitionOfficer(amenity)) {
+			city->removeRequisitionOfficer(amenity); // BG Faction XP Exchange
+			Logger::console.info(String("[FACTION-XP-OFFICER] removed officer oid=") + String::valueOf(amenity->getObjectID()) + " city=" + city->getCityRegionName());
+		}
 		else
 			city->removeSkillTrainers(amenity);
 

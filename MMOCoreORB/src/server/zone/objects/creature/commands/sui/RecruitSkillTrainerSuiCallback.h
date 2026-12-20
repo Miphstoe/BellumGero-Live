@@ -13,11 +13,88 @@
 #include "server/zone/managers/creature/CreatureManager.h"
 #include "server/zone/managers/city/CityManager.h"
 #include "server/zone/objects/creature/ai/AiAgent.h"
+#include "server/zone/objects/creature/ai/CreatureTemplate.h"
+#include "conf/ConfigManager.h"
 
 class RecruitSkillTrainerSuiCallback : public SuiCallback {
 public:
 	RecruitSkillTrainerSuiCallback(ZoneServer* server)
 		: SuiCallback(server) {
+	}
+
+	// Mayor / militia recruit of an Imperial or Rebel Requisitions Officer. Free; at most ONE per faction per city; independent of
+	// the skill trainer allocation; no maintenance (CityManager::collectMaintenance only walks the trainer list).
+	void recruitRequisitionsOfficer(CreatureObject* player, CityRegion* city, Zone* zone, const String& faction) {
+		const String factionName = faction == "imperial" ? "Imperial" : "Rebel";
+		const String templateName = faction + "_requisitions_officer";
+		const String logTag = "[FACTION-XP-OFFICER] ";
+
+		ConfigManager* cm = ConfigManager::instance();
+
+		if (!cm->getBool("Core3.FactionXPExchange.Enabled", false) || !cm->getBool("Core3.FactionXPExchange.EnableCityOfficers", true)) {
+			player->sendSystemMessage("The Faction Experience Exchange service is currently unavailable.");
+			return;
+		}
+
+		if (zone == nullptr || zone->getCreatureManager() == nullptr)
+			return;
+
+		Locker clocker(city, player);
+
+		int minRank = cm->getInt("Core3.FactionXPExchange.MinimumCityRank", 2);
+
+		if (city->getCityRank() < minRank) {
+			player->sendSystemMessage("Your city must be at least Rank 2 - Village to recruit a Requisitions Officer.");
+			Logger::console.info(logTag + "recruit denied (city rank " + String::valueOf((int)city->getCityRank()) + " < " + String::valueOf(minRank) + ") city=" + city->getCityRegionName());
+			return;
+		}
+
+		if (player->isSwimming() || player->isIncapacitated() || player->isDead())
+			return;
+
+		// One officer per faction per city.
+		for (int i = 0; i < city->getRequisitionOfficerCount(); ++i) {
+			ManagedReference<SceneObject*> existing = city->getRequisitionOfficer(i);
+
+			if (existing == nullptr || !existing->isAiAgent())
+				continue;
+
+			AiAgent* agent = existing->asAiAgent();
+
+			if (agent != nullptr && agent->getCreatureTemplate() != nullptr && agent->getCreatureTemplate()->getTemplateName() == templateName) {
+				player->sendSystemMessage("Your city already has a Requisitions Officer belonging to this faction.");
+				Logger::console.info(logTag + "recruit denied (duplicate " + factionName + ") city=" + city->getCityRegionName());
+				return;
+			}
+		}
+
+		CreatureObject* officer = zone->getCreatureManager()->spawnCreature(
+			templateName.hashCode(),
+			0,
+			player->getWorldPositionX(),
+			player->getWorldPositionZ(),
+			player->getWorldPositionY(),
+			0,
+			true
+		);
+
+		if (officer == nullptr) {
+			player->sendSystemMessage("@city/city:st_fail"); // Failed to create the skill trainer for some reason. Try again.
+			Logger::console.info(logTag + "recruit failed (spawn) city=" + city->getCityRegionName());
+			return;
+		}
+
+		// Same removal radial as trainers (mayor/militia "Remove"); CityRemoveAmenityTask recognises officers.
+		officer->setObjectMenuComponent("TrainerMenuComponent");
+		officer->rotate(player->getDirectionAngle());
+
+		city->addRequisitionOfficer(officer);
+
+		if (!city->isRegistered())
+			zone->unregisterObjectWithPlanetaryMap(officer);
+
+		player->sendSystemMessage(String("Your city has successfully recruited an ") + factionName + " Requisitions Officer.");
+		Logger::console.info(logTag + "recruited " + factionName + " officer city=" + city->getCityRegionName() + " by=" + player->getFirstName() + " oid=" + String::valueOf(officer->getObjectID()));
 	}
 
 	void run(CreatureObject* player, SuiBox* suiBox, uint32 eventIndex, Vector<UnicodeString>* args) {
@@ -41,11 +118,6 @@ public:
 				!city->hasMilitiaPermission(player->getObjectID(), CityRegion::MILITIA_PERMISSION_RECRUIT_SKILL_TRAINER))
 			return;
 
-		if (!cityManager->canSupportMoreTrainers(city)) {
-					player->sendSystemMessage("@city/city:no_more_trainers"); // Your city can't support any more trainers at its current rank!
-					return;
-		}
-
 		Zone* zone = player->getZone();
 
 		PlayerObject* ghost = player->getPlayerObject();
@@ -56,6 +128,18 @@ public:
 			return;
 
 		int option = Integer::valueOf(args->get(0).toString());
+
+		// BG Faction XP Exchange: Requisitions Officers have their own rules (free, own limit, no maintenance, not a trainer slot),
+		// so they must not pass through the skill trainer limit/treasury checks below.
+		if (option == 44 || option == 45) {
+			recruitRequisitionsOfficer(player, city, zone, option == 44 ? "imperial" : "rebel");
+			return;
+		}
+
+		if (!cityManager->canSupportMoreTrainers(city)) {
+					player->sendSystemMessage("@city/city:no_more_trainers"); // Your city can't support any more trainers at its current rank!
+					return;
+		}
 
 		String trainerTemplatePath = "";
 		bool isTrainingDummy = false;

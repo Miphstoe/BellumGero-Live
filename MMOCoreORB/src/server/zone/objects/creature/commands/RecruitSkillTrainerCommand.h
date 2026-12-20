@@ -92,6 +92,8 @@ public:
 		suiTrainerType->addMenuItem("Training Dummy - Acklay", 41);
 		suiTrainerType->addMenuItem("Training Dummy - Canyon Krayt", 42);
 		suiTrainerType->addMenuItem("Training Dummy - Jedi Hunter", 43);
+		suiTrainerType->addMenuItem("Imperial Requisitions Officer", 44);
+		suiTrainerType->addMenuItem("Rebel Requisitions Officer", 45);
 		
 
 		ghost->addSuiBox(suiTrainerType);
