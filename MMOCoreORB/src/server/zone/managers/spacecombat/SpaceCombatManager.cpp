@@ -132,6 +132,7 @@ void SpaceCombatManager::applyDamage(ShipObject* ship, const ShipProjectile* pro
 		}
 
 		targetShip->updateLastDamageReceived();
+		ship->updateLastDamageReceived();
 
 		if (targetShip->isShipAiAgent()) {
 			auto targetAgent = targetShip->asShipAiAgent();

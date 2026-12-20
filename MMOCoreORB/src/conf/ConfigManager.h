@@ -865,6 +865,77 @@ namespace conf {
 		}
 
 		/*
+			Space Station Repair Service (Bellum Gero)
+		*/
+
+		struct SpaceStationRepairSettings {
+			bool enabled = true;
+			int minCost = 10;
+			int maxCost = 100000;
+			bool requireOutOfCombat = true;
+			int combatLockoutSeconds = 30;
+			int repairCooldownSeconds = 10;
+			int quoteExpirationSeconds = 30;
+			bool allowCashPayment = true;
+			bool allowBankPayment = true;
+			bool allowCombinedPayment = true;
+			bool repairChassis = true;
+			bool repairArmor = true;
+			bool repairComponents = true;
+			bool logTransactions = true;
+		};
+
+		inline SpaceStationRepairSettings getSpaceStationRepairSettings() {
+			SpaceStationRepairSettings settings;
+
+			settings.enabled = getBool("Core3.SpaceStationRepairs.Enabled", true);
+
+			settings.minCost = getInt("Core3.SpaceStationRepairs.MinimumRepairCost", 10);
+			settings.maxCost = getInt("Core3.SpaceStationRepairs.MaximumRepairCost", 100000);
+
+			if (settings.minCost < 1)
+				settings.minCost = 1;
+
+			if (settings.maxCost < 1)
+				settings.maxCost = 100000;
+
+			// Minimum cost may never exceed the maximum cost.
+			if (settings.minCost > settings.maxCost)
+				settings.minCost = settings.maxCost;
+
+			settings.requireOutOfCombat = getBool("Core3.SpaceStationRepairs.RequireOutOfCombat", true);
+
+			settings.combatLockoutSeconds = getInt("Core3.SpaceStationRepairs.CombatLockoutSeconds", 30);
+			if (settings.combatLockoutSeconds < 0)
+				settings.combatLockoutSeconds = 0;
+
+			settings.repairCooldownSeconds = getInt("Core3.SpaceStationRepairs.RepairCooldownSeconds", 10);
+			if (settings.repairCooldownSeconds < 0)
+				settings.repairCooldownSeconds = 0;
+
+			settings.quoteExpirationSeconds = getInt("Core3.SpaceStationRepairs.QuoteExpirationSeconds", 30);
+			if (settings.quoteExpirationSeconds < 1)
+				settings.quoteExpirationSeconds = 1;
+
+			settings.allowCashPayment = getBool("Core3.SpaceStationRepairs.AllowCashPayment", true);
+			settings.allowBankPayment = getBool("Core3.SpaceStationRepairs.AllowBankPayment", true);
+			settings.allowCombinedPayment = getBool("Core3.SpaceStationRepairs.AllowCombinedPayment", true);
+
+			if (!settings.allowCashPayment && !settings.allowBankPayment)
+				settings.enabled = false;
+
+			settings.repairChassis = getBool("Core3.SpaceStationRepairs.RepairChassis", true);
+			settings.repairArmor = getBool("Core3.SpaceStationRepairs.RepairArmor", true);
+			settings.repairComponents = getBool("Core3.SpaceStationRepairs.RepairComponents", true);
+			settings.logTransactions = getBool("Core3.SpaceStationRepairs.LogTransactions", true);
+
+			if (!settings.repairChassis && !settings.repairArmor && !settings.repairComponents)
+				settings.enabled = false;
+
+			return settings;
+		}
+
+		/*
 
 			Discord Configuration
 

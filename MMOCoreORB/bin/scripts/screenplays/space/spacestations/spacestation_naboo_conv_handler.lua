@@ -43,9 +43,9 @@ function SpacestationNabooConvoHandler:runScreenHandlers(pConvTemplate, pPlayer,
 		return
 	end
 
-	-- Only show request repairs if the player has enough credits for the smallest repair
-	if (screenID == "spacestation_naboo_greeting" and SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.25)) then
-		pClonedConvo:addOption("@conversation/station_naboo:s_c358d041", "spacestation_naboo_repair") -- (Request Repairs)
+	-- Offer ship repair service when the player is authorized and in range
+	if (screenID == "spacestation_naboo_greeting" and SpaceStationScreenPlay:canRequestRepair(pPlayer, pShip, pNpc)) then
+		pClonedConvo:addOption("Request ship repairs", "spacestation_naboo_repair")
 	end
 
 	if (screenID == "spacestation_naboo_land_theed_complete") then
@@ -60,42 +60,12 @@ function SpacestationNabooConvoHandler:runScreenHandlers(pConvTemplate, pPlayer,
 
 	-- Handle Repair Options
 	if (screenID == "spacestation_naboo_repair") then
-		-- We already checked if player has enough credits for at least 25% repair, add that option
-		pClonedConvo:addOption("@conversation/station_naboo:s_90ee7f5d", "repair_small") -- Just a little.
-
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.50)) then
-			pClonedConvo:addOption("@conversation/station_naboo:s_4468336c", "repair_half") -- Half of it.
-		end
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.75)) then
-			pClonedConvo:addOption("@conversation/station_naboo:s_14897567", "repair_most") -- Most of it.
-		end
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 1.00)) then
-			pClonedConvo:addOption("@conversation/station_naboo:s_70876928", "repair_full") -- All of it.
-		end
-
-		pClonedConvo:addOption("@conversation/station_naboo:s_169df3bb", "spacestation_naboo_repair_deny") -- Never mind.
+		SpaceStationScreenPlay:handleRepairRequestScreen(pPlayer, pShip, pNpc, pClonedConvo, "spacestation_naboo_repair_deny")
 	end
 
-	-- Repair selection
-	if (screenID == "repair_small") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.25))
-	elseif (screenID == "repair_half") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.50))
-	elseif (screenID == "repair_most") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.75))
-	elseif (screenID == "repair_full") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 1.0))
-	end
-
-	-- Handle Repairing Ship
-	if (screenID == "accept_repair_25") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.25, pNpc, true)
-	elseif (screenID == "accept_repair_50") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.50, pNpc, true)
-	elseif (screenID == "accept_repair_75") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.75, pNpc, true)
-	elseif (screenID == "accept_repair_full") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 1.0, pNpc, true)
+	-- Handle Repair Authorization
+	if (screenID == "accept_repair_full") then
+		SpaceStationScreenPlay:handleRepairAuthorize(pPlayer, pShip, pNpc, pClonedConvo, "spacestation_naboo_repair_deny")
 	end
 
 	return pScreenClone

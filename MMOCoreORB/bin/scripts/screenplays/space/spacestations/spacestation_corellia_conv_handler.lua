@@ -42,9 +42,9 @@ function SpacestationCorelliaConvoHandler:runScreenHandlers(pConvTemplate, pPlay
 		return
 	end
 
-	-- Only show request repairs if the player has enough credits for the smallest repair
-	if (screenID == "spacestation_corellia_greeting" and SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.25)) then
-		pClonedConvo:addOption("@conversation/station_corellia:s_c358d041", "spacestation_corellia_repair") -- (Request Repairs)
+	-- Offer repair service only for the authorized pilot in range
+	if (screenID == "spacestation_corellia_greeting" and SpaceStationScreenPlay:canRequestRepair(pPlayer, pShip, pNpc)) then
+		pClonedConvo:addOption("Request ship repairs", "spacestation_corellia_repair")
 	elseif (screenID == "spacestation_corellia_land") then
 		if (SpaceHelpers:isCorsecSquadron(pPlayer)) then
 			pClonedConvo:addOption("@conversation/station_corellia:s_f6948278", "spacestation_corellia_land_coronet") -- Coronet Starport (Freelance Pilot Trainer).
@@ -69,40 +69,11 @@ function SpacestationCorelliaConvoHandler:runScreenHandlers(pConvTemplate, pPlay
 
 	-- Handle Repair Options
 	elseif (screenID == "spacestation_corellia_repair") then
-		-- We already checked if player has enough credits for at least 25% repair, add that option
-		pClonedConvo:addOption("@conversation/station_corellia:s_d8f24b5b", "repair_small") -- Repair a little of the damage
+		SpaceStationScreenPlay:handleRepairRequestScreen(pPlayer, pShip, pNpc, pClonedConvo, "spacestation_corellia_repair_deny")
 
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.50)) then
-			pClonedConvo:addOption("@conversation/station_corellia:s_37b5c504", "repair_half") -- Repair half the damage
-		end
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.75)) then
-			pClonedConvo:addOption("@conversation/station_corellia:s_82701bb4", "repair_most") -- Repair most of the damage
-		end
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 1.00)) then
-			pClonedConvo:addOption("@conversation/station_corellia:s_61071474", "repair_full") -- Repair all of the damage
-		end
-
-		pClonedConvo:addOption("@conversation/station_corellia:s_383d79b3", "spacestation_corellia_repair_deny") -- Nevermind
-
-	-- Repair selection
-	elseif (screenID == "repair_small") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.25))
-	elseif (screenID == "repair_half") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.50))
-	elseif (screenID == "repair_most") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.75))
-	elseif (screenID == "repair_full") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 1.0))
-
-	-- Handle Repairing Ship
-	elseif (screenID == "accept_repair_25") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.25, pNpc, true)
-	elseif (screenID == "accept_repair_50") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.50, pNpc, true)
-	elseif (screenID == "accept_repair_75") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.75, pNpc, true)
+	-- Handle Repair Authorization
 	elseif (screenID == "accept_repair_full") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 1.0, pNpc, true)
+		SpaceStationScreenPlay:handleRepairAuthorize(pPlayer, pShip, pNpc, pClonedConvo, "spacestation_corellia_repair_deny")
 	end
 
 	return pScreenClone
