@@ -326,6 +326,27 @@ Core3 = {
 		LogClaims = true, -- log [HolidayRewards] assignments and claim state changes (never logs per-login noise)
 	},
 
+	------ Space Station Ship Repair Service (Bellum Gero) ------
+	-- In-flight starship repairs offered through space station communication menus.
+	-- Repair cost scales linearly with missing chassis/armor/component condition.
+	-- Set Enabled = false (or in conf/config-local.lua) to remove the repair option.
+	SpaceStationRepairs = {
+		Enabled = true,
+		MinimumRepairCost = 10,
+		MaximumRepairCost = 100000,
+		RequireOutOfCombat = true,
+		CombatLockoutSeconds = 30,
+		RepairCooldownSeconds = 10,
+		QuoteExpirationSeconds = 30,
+		AllowCashPayment = true,
+		AllowBankPayment = true,
+		AllowCombinedPayment = true,
+		RepairChassis = true,
+		RepairArmor = true,
+		RepairComponents = true,
+		LogTransactions = true,
+	},
+
 	------ JTL Config ------
 	JTL = {
 		JTLEnabled = true, -- Required for JTL conversations (squadron trainers, brokers, greeters)

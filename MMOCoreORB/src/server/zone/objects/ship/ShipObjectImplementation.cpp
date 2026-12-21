@@ -5,6 +5,7 @@
 
 #include "ComponentSlots.h"
 #include "ShipComponentFlag.h"
+#include <cmath>
 #include "system/lang/UnicodeString.h"
 #include "server/zone/Zone.h"
 #include "server/zone/SpaceZone.h"
@@ -46,6 +47,7 @@ void ShipObjectImplementation::initializeTransientMembers() {
 
 	hyperspacing = false;
 	droidFeedback = true;
+	stationRepairInProgress = false;
 
 	if (shipRecoveryEvent == nullptr && !isShipAiAgent()) {
 		shipRecoveryEvent = new ShipRecoveryEvent(asShipObject());
@@ -942,6 +944,146 @@ float ShipObjectImplementation::getTotalShipDamage() {
 	}
 
 	return damage;
+}
+
+float ShipObjectImplementation::getRepairableDamageRatio() {
+	double totalMax = 0.0;
+	double totalMissing = 0.0;
+
+	auto addDamage = [&totalMax, &totalMissing](float maxValue, float currentValue) {
+		if (!std::isfinite(maxValue) || maxValue <= 0.f)
+			return;
+
+		totalMax += maxValue;
+
+		if (!std::isfinite(currentValue)) {
+			totalMissing += maxValue;
+			return;
+		}
+
+		float missing = maxValue - currentValue;
+
+		if (missing > 0.f)
+			totalMissing += Math::min(missing, maxValue);
+	};
+
+	// Chassis integrity
+	addDamage(getChassisMaxHealth(), getChassisCurrentHealth());
+
+	auto componentMap = getShipComponentMap();
+
+	if (componentMap == nullptr)
+		return 0.f;
+
+	auto maxArmorMap = getMaxArmorMap();
+	auto currentArmorMap = getCurrentArmorMap();
+	auto maxHitpointsMap = getMaxHitpointsMap();
+	auto currentHitpointsMap = getCurrentHitpointsMap();
+
+	for (int i = 0; i < componentMap->size(); ++i) {
+		uint32 slot = componentMap->getKeyAt(i);
+		uint32 crc = componentMap->getValueAt(i);
+
+		if (crc == 0 || !isComponentInstalled(slot))
+			continue;
+
+		// Only physical armor and component integrity are repairable.
+		// Shield, capacitor and booster energy are temporary resources and are excluded.
+		if (maxArmorMap != nullptr && currentArmorMap != nullptr)
+			addDamage(maxArmorMap->get(slot), currentArmorMap->get(slot));
+
+		if (maxHitpointsMap != nullptr && currentHitpointsMap != nullptr)
+			addDamage(maxHitpointsMap->get(slot), currentHitpointsMap->get(slot));
+	}
+
+	if (totalMax <= 0.0 || !std::isfinite(totalMax))
+		return 0.f;
+
+	double ratio = totalMissing / totalMax;
+
+	if (!std::isfinite(ratio) || ratio <= 0.0)
+		return 0.f;
+
+	if (ratio > 1.0)
+		ratio = 1.0;
+
+	return (float) ratio;
+}
+
+void ShipObjectImplementation::repairAllDamage(bool repairChassis, bool repairArmor, bool repairComponents) {
+	auto deltaVector = getDeltaVector();
+
+	if (repairChassis) {
+		float chassisMax = getChassisMaxHealth();
+		float chassisCurrent = getChassisCurrentHealth();
+
+		if (std::isfinite(chassisMax) && chassisMax > 0.f && (!std::isfinite(chassisCurrent) || chassisCurrent != chassisMax))
+			setCurrentChassisHealth(chassisMax, false, nullptr, deltaVector);
+	}
+
+	auto componentMap = getShipComponentMap();
+
+	if (componentMap != nullptr && (repairArmor || repairComponents)) {
+		auto maxArmorMap = getMaxArmorMap();
+		auto maxHitpointsMap = getMaxHitpointsMap();
+
+		for (int i = 0; i < componentMap->size(); ++i) {
+			uint32 slot = componentMap->getKeyAt(i);
+			uint32 crc = componentMap->getValueAt(i);
+
+			if (crc == 0 || !isComponentInstalled(slot))
+				continue;
+
+			if (repairComponents) {
+				if (hasComponentFlag(slot, ShipComponentFlag::DEMOLISHED)) {
+					removeComponentFlag(slot, ShipComponentFlag::DEMOLISHED, false, deltaVector);
+					setComponentCRC(slot, crc, nullptr, DeltaMapCommands::SET, deltaVector);
+				}
+
+				resetComponentFlag(slot, false, deltaVector);
+			}
+
+			if (repairArmor && maxArmorMap != nullptr) {
+				float armorMax = maxArmorMap->get(slot);
+
+				if (std::isfinite(armorMax) && armorMax > 0.f)
+					setComponentArmor(slot, armorMax, nullptr, DeltaMapCommands::SET, deltaVector);
+			}
+
+			if (repairComponents && maxHitpointsMap != nullptr) {
+				float hitpointsMax = maxHitpointsMap->get(slot);
+
+				if (std::isfinite(hitpointsMax) && hitpointsMax > 0.f)
+					setComponentHitpoints(slot, hitpointsMax, nullptr, DeltaMapCommands::SET, deltaVector);
+			}
+		}
+	}
+
+	updateComponentFlags(false, deltaVector);
+	updateComponentTargetableBitfield(false, deltaVector);
+	updateActualEngineValues(false, deltaVector);
+	updateSpeedRotationValues(false, deltaVector);
+
+	if (deltaVector != nullptr)
+		deltaVector->sendMessages(asShipObject());
+
+	scheduleRecovery();
+}
+
+uint64 ShipObjectImplementation::getLastStationRepairMili() {
+	return lastStationRepair.getMiliTime();
+}
+
+void ShipObjectImplementation::updateLastStationRepair() {
+	lastStationRepair.updateToCurrentTime();
+}
+
+bool ShipObjectImplementation::isStationRepairInProgress() {
+	return stationRepairInProgress;
+}
+
+void ShipObjectImplementation::setStationRepairInProgress(bool value) {
+	stationRepairInProgress = value;
 }
 
 void ShipObjectImplementation::repairShip(float value, bool decay) {

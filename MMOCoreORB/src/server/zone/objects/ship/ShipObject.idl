@@ -55,6 +55,11 @@ class ShipObject extends TangibleObject {
 
 	protected transient boolean hyperspacing;
 
+	protected transient boolean stationRepairInProgress;
+
+	@dereferenced
+	protected transient Time lastStationRepair;
+
 	public unsigned long controlDeviceID;
 
 	@dereferenced
@@ -478,7 +483,21 @@ class ShipObject extends TangibleObject {
 	public native float getTotalShipDamage();
 
 	@preLocked
+	public native float getRepairableDamageRatio();
+
+	@preLocked
+	public native void repairAllDamage(boolean repairChassis = true, boolean repairArmor = true, boolean repairComponents = true);
+
+	@preLocked
 	public native void repairShip(float repairAmount, boolean decay = true);
+
+	public native unsigned long getLastStationRepairMili();
+
+	public native void updateLastStationRepair();
+
+	public native boolean isStationRepairInProgress();
+
+	public native void setStationRepairInProgress(boolean value);
 
 	@preLocked
 	public native void scheduleRecovery();

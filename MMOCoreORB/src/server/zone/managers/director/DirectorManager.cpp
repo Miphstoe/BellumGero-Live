@@ -557,6 +557,7 @@ void DirectorManager::initializeLuaEngine(Lua* luaEngine) {
 	luaEngine->registerFunction("generateShipDeed", generateShipDeed);
 	luaEngine->registerFunction("sellSpaceLoot", sellSpaceLoot);
 	luaEngine->registerFunction("isJtlEnabled", isJtlEnabled);
+	luaEngine->registerFunction("getSpaceStationRepairConfig", getSpaceStationRepairConfig);
 	luaEngine->registerFunction("grantStarterShip", grantStarterShip);
 
 	//Navigation Mesh Management
@@ -5286,6 +5287,43 @@ int DirectorManager::isJtlEnabled(lua_State* L) {
 	bool result = ConfigManager::instance()->isJtlEnabled();
 
 	lua_pushboolean(L, result);
+
+	return 1;
+}
+
+int DirectorManager::getSpaceStationRepairConfig(lua_State* L) {
+	auto settings = ConfigManager::instance()->getSpaceStationRepairSettings();
+
+	lua_newtable(L);
+
+	lua_pushboolean(L, settings.enabled);
+	lua_setfield(L, -2, "Enabled");
+	lua_pushinteger(L, settings.minCost);
+	lua_setfield(L, -2, "MinimumRepairCost");
+	lua_pushinteger(L, settings.maxCost);
+	lua_setfield(L, -2, "MaximumRepairCost");
+	lua_pushboolean(L, settings.requireOutOfCombat);
+	lua_setfield(L, -2, "RequireOutOfCombat");
+	lua_pushinteger(L, settings.combatLockoutSeconds);
+	lua_setfield(L, -2, "CombatLockoutSeconds");
+	lua_pushinteger(L, settings.repairCooldownSeconds);
+	lua_setfield(L, -2, "RepairCooldownSeconds");
+	lua_pushinteger(L, settings.quoteExpirationSeconds);
+	lua_setfield(L, -2, "QuoteExpirationSeconds");
+	lua_pushboolean(L, settings.allowCashPayment);
+	lua_setfield(L, -2, "AllowCashPayment");
+	lua_pushboolean(L, settings.allowBankPayment);
+	lua_setfield(L, -2, "AllowBankPayment");
+	lua_pushboolean(L, settings.allowCombinedPayment);
+	lua_setfield(L, -2, "AllowCombinedPayment");
+	lua_pushboolean(L, settings.repairChassis);
+	lua_setfield(L, -2, "RepairChassis");
+	lua_pushboolean(L, settings.repairArmor);
+	lua_setfield(L, -2, "RepairArmor");
+	lua_pushboolean(L, settings.repairComponents);
+	lua_setfield(L, -2, "RepairComponents");
+	lua_pushboolean(L, settings.logTransactions);
+	lua_setfield(L, -2, "LogTransactions");
 
 	return 1;
 }

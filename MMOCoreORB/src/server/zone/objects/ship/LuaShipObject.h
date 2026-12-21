@@ -41,6 +41,11 @@ public:
 	int setHyperspacing(lua_State* L);
 	int setShipFactionString(lua_State* L);
 	int getSpawnPointInFrontOfShip(lua_State* L);
+	int getRepairableDamagePercent(lua_State* L);
+	int getLastDamageReceivedMili(lua_State* L);
+	int getLastStationRepairMili(lua_State* L);
+	int isHyperspacing(lua_State* L);
+	int performSpaceStationRepair(lua_State* L);
 
 private:
 	ShipObject* realObject;

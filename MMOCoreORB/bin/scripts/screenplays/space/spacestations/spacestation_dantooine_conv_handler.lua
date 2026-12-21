@@ -43,9 +43,9 @@ function SpacestationDantooineConvoHandler:runScreenHandlers(pConvTemplate, pPla
 		return
 	end
 
-	-- Only show request repairs if the player has enough credits for the smallest repair
-	if (screenID == "spacestation_dantooine_greeting" and SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.25)) then
-		pClonedConvo:addOption("@conversation/station_dantooine:s_54c04765", "spacestation_dantooine_repair") --I need repairs!
+	-- Offer ship repair service when the player is authorized and in range
+	if (screenID == "spacestation_dantooine_greeting" and SpaceStationScreenPlay:canRequestRepair(pPlayer, pShip, pNpc)) then
+		pClonedConvo:addOption("Request ship repairs", "spacestation_dantooine_repair")
 	end
 
 	if (screenID == "spacestation_dantooine_land_mining_complete") then
@@ -60,43 +60,12 @@ function SpacestationDantooineConvoHandler:runScreenHandlers(pConvTemplate, pPla
 
 	-- Handle Repair Options
 	if (screenID == "spacestation_dantooine_repair") then
-		local timeNow = getTimestampMilli()
-		local lastRepair = readData(SceneObject(pNpc):getObjectID() .. ":SpaceStation:repairDelay:")
-
-		-- Timer for station repair
-		if (timeNow < lastRepair) then
-			return LuaConversationTemplate(pConvTemplate):getScreen("repair_recent")
-		end
-
-		-- We already checked if player has enough credits for at least 25% repair, add that option
-		pClonedConvo:addOption("@conversation/station_dantooine:s_90ee7f5d", "repair_small") -- Just a little.
-
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 0.50)) then
-			pClonedConvo:addOption("@conversation/station_dantooine:s_245c7c6d", "repair_half") -- Repair half.
-		end
-		if (SpaceStationScreenPlay:hasCreditsForRepair(pPlayer, pShip, 1.00)) then
-			pClonedConvo:addOption("@conversation/station_dantooine:s_70876928", "repair_full") -- All of it.
-		end
-
-		pClonedConvo:addOption("@conversation/station_dantooine:s_169df3bb", "spacestation_dantooine_repair_deny") -- Never mind.
+		SpaceStationScreenPlay:handleRepairRequestScreen(pPlayer, pShip, pNpc, pClonedConvo, "spacestation_dantooine_repair_deny")
 	end
 
-	-- Repair selection
-	if (screenID == "repair_small") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.25))
-	elseif (screenID == "repair_half") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 0.50))
-	elseif (screenID == "repair_full") then
-		pClonedConvo:setDialogTextDI(SpaceStationScreenPlay:getRepairCost(pShip, 1.0))
-	end
-
-	-- Handle Repairing Ship
-	if (screenID == "accept_repair_25") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.25, pNpc, true)
-	elseif (screenID == "accept_repair_50") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 0.50, pNpc, true)
-	elseif (screenID == "accept_repair_full") then
-		SpaceStationScreenPlay:repairShip(pPlayer, pShip, 1.0, pNpc, true)
+	-- Handle Repair Authorization
+	if (screenID == "accept_repair_full") then
+		SpaceStationScreenPlay:handleRepairAuthorize(pPlayer, pShip, pNpc, pClonedConvo, "spacestation_dantooine_repair_deny")
 	end
 
 	return pScreenClone

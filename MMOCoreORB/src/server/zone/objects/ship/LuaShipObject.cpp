@@ -5,6 +5,9 @@
 #include "server/zone/objects/intangible/ShipControlDevice.h"
 #include "server/zone/objects/intangible/tasks/StoreShipTask.h"
 #include "server/zone/objects/ship/events/DestroyShipTask.h"
+#include "conf/ConfigManager.h"
+#include "server/zone/Zone.h"
+#include <cmath>
 
 const char LuaShipObject::className[] = "LuaShipObject";
 
@@ -15,6 +18,11 @@ Luna<LuaShipObject>::RegType LuaShipObject::Register[] = {
 	{ "storeShip", &LuaShipObject::storeShip },
 	{ "getTotalShipDamage", &LuaShipObject::getTotalShipDamage },
 	{ "repairShip", &LuaShipObject::repairShip },
+	{ "getRepairableDamagePercent", &LuaShipObject::getRepairableDamagePercent },
+	{ "getLastDamageReceivedMili", &LuaShipObject::getLastDamageReceivedMili },
+	{ "getLastStationRepairMili", &LuaShipObject::getLastStationRepairMili },
+	{ "isHyperspacing", &LuaShipObject::isHyperspacing },
+	{ "performSpaceStationRepair", &LuaShipObject::performSpaceStationRepair },
 	{ "getPilot", &LuaShipObject::getPilot },
 	{ "getPilotID", &LuaShipObject::getPilotID },
 	{ "getOwner", &LuaShipObject::getOwner },
@@ -162,6 +170,220 @@ int LuaShipObject::repairShip(lua_State* L) {
 	player->subtractCashCredits(totalCost);
 
 	return 0;
+}
+
+int LuaShipObject::getRepairableDamagePercent(lua_State* L) {
+	Locker lock(realObject);
+
+	double percent = (double) realObject->getRepairableDamageRatio() * 100.0;
+
+	lua_pushnumber(L, percent);
+	return 1;
+}
+
+int LuaShipObject::getLastDamageReceivedMili(lua_State* L) {
+	Locker lock(realObject);
+
+	lua_pushinteger(L, realObject->getLastDamageReceivedMili());
+	return 1;
+}
+
+int LuaShipObject::getLastStationRepairMili(lua_State* L) {
+	Locker lock(realObject);
+
+	lua_pushinteger(L, realObject->getLastStationRepairMili());
+	return 1;
+}
+
+int LuaShipObject::isHyperspacing(lua_State* L) {
+	Locker lock(realObject);
+
+	lua_pushboolean(L, realObject->isHyperspacing());
+	return 1;
+}
+
+int LuaShipObject::performSpaceStationRepair(lua_State* L) {
+	int numberOfArguments = lua_gettop(L) - 1;
+
+	if (numberOfArguments != 3) {
+		realObject->error() << "Improper number of arguments in LuaShipObject::performSpaceStationRepair.";
+		lua_pushinteger(L, 9);
+		return 1;
+	}
+
+	int expectedCost = lua_tointeger(L, -1);
+	SceneObject* station = (SceneObject*) lua_touserdata(L, -2);
+	CreatureObject* player = (CreatureObject*) lua_touserdata(L, -3);
+
+	if (player == nullptr || station == nullptr) {
+		lua_pushinteger(L, 9);
+		return 1;
+	}
+
+	// Result codes:
+	// 0 = success, 1 = disabled, 2 = unauthorized pilot, 3 = station/range invalid,
+	// 4 = combat lockout, 5 = cooldown, 6 = no repairable damage, 7 = insufficient credits,
+	// 8 = quote changed, 9 = invalid request, 10 = transaction already active
+
+	const auto settings = ConfigManager::instance()->getSpaceStationRepairSettings();
+
+	auto logResult = [&](const String& result, double damagePercent, int cost, int cashDeducted, int bankDeducted, int code) {
+		if (!settings.logTransactions || realObject == nullptr || player == nullptr)
+			return;
+
+		auto zone = realObject->getZone();
+		String zoneName = zone != nullptr ? zone->getZoneName() : String("unknown");
+
+		Time now;
+
+		realObject->info(true) << "[SPACE-STATION-REPAIR] time=" << now.getFormattedTime()
+			<< " player=\"" << player->getFirstName() << "\" (" << player->getObjectID() << ")"
+			<< " ship=\"" << realObject->getShipName() << "\" (" << realObject->getObjectID() << ")"
+			<< " station=\"" << station->getDisplayedName() << "\" (" << station->getObjectID() << ")"
+			<< " zone=" << zoneName
+			<< " damagePercent=" << damagePercent
+			<< " cost=" << cost
+			<< " cashDeducted=" << cashDeducted
+			<< " bankDeducted=" << bankDeducted
+			<< " result=" << result
+			<< " code=" << code;
+	};
+
+	Locker lock(realObject);
+	Locker clock(player, realObject);
+
+	if (!settings.enabled) {
+		logResult("DISABLED", 0.0, 0, 0, 0, 1);
+		lua_pushinteger(L, 1);
+		return 1;
+	}
+
+	if (realObject->isStationRepairInProgress()) {
+		logResult("IN_PROGRESS", 0.0, 0, 0, 0, 10);
+		lua_pushinteger(L, 10);
+		return 1;
+	}
+
+	if (!station->isSpaceStation()) {
+		logResult("INVALID_STATION", 0.0, 0, 0, 0, 3);
+		lua_pushinteger(L, 3);
+		return 1;
+	}
+
+	auto zone = realObject->getZone();
+
+	if (zone == nullptr || player->getZone() != zone || station->getZone() != zone) {
+		logResult("INVALID_ZONE", 0.0, 0, 0, 0, 3);
+		lua_pushinteger(L, 3);
+		return 1;
+	}
+
+	auto pilot = realObject->getPilot();
+
+	if (pilot == nullptr || pilot != player || !player->isPilotingShip()) {
+		logResult("UNAUTHORIZED_PILOT", 0.0, 0, 0, 0, 2);
+		lua_pushinteger(L, 2);
+		return 1;
+	}
+
+	if (realObject->isHyperspacing() || !realObject->checkInConversationRange(station)) {
+		logResult("OUT_OF_RANGE", 0.0, 0, 0, 0, 3);
+		lua_pushinteger(L, 3);
+		return 1;
+	}
+
+	Time now;
+	uint64 nowMili = now.getMiliTime();
+
+	if (settings.requireOutOfCombat) {
+		uint64 lastDamage = realObject->getLastDamageReceivedMili();
+
+		if (lastDamage > 0 && nowMili >= lastDamage && (nowMili - lastDamage) < (uint64) settings.combatLockoutSeconds * 1000ULL) {
+			logResult("COMBAT_LOCKOUT", 0.0, 0, 0, 0, 4);
+			lua_pushinteger(L, 4);
+			return 1;
+		}
+	}
+
+	uint64 lastRepair = realObject->getLastStationRepairMili();
+
+	if (lastRepair > 0 && nowMili >= lastRepair && (nowMili - lastRepair) < (uint64) settings.repairCooldownSeconds * 1000ULL) {
+		logResult("COOLDOWN", 0.0, 0, 0, 0, 5);
+		lua_pushinteger(L, 5);
+		return 1;
+	}
+
+	double damagePercent = (double) realObject->getRepairableDamageRatio() * 100.0;
+
+	if (!std::isfinite(damagePercent) || damagePercent <= 0.0) {
+		logResult("NO_DAMAGE", 0.0, 0, 0, 0, 6);
+		lua_pushinteger(L, 6);
+		return 1;
+	}
+
+	if (damagePercent > 100.0)
+		damagePercent = 100.0;
+
+	int cost = (int) std::floor((damagePercent / 100.0) * (double) settings.maxCost + 0.5);
+
+	if (cost < settings.minCost)
+		cost = settings.minCost;
+
+	if (cost > settings.maxCost)
+		cost = settings.maxCost;
+
+	if (expectedCost != cost) {
+		logResult("QUOTE_CHANGED", damagePercent, cost, 0, 0, 8);
+		lua_pushinteger(L, 8);
+		return 1;
+	}
+
+	long long cashAvailable = settings.allowCashPayment ? player->getCashCredits() : 0;
+	long long bankAvailable = settings.allowBankPayment ? player->getBankCredits() : 0;
+	int cashDeduct = 0;
+	int bankDeduct = 0;
+
+	if (settings.allowCashPayment && cashAvailable >= cost) {
+		cashDeduct = cost;
+	} else if (settings.allowBankPayment && bankAvailable >= cost) {
+		bankDeduct = cost;
+	} else if (settings.allowCombinedPayment && (cashAvailable + bankAvailable) >= cost) {
+		if (settings.allowCashPayment) {
+			cashDeduct = (cashAvailable < (long long) cost) ? (int) cashAvailable : cost;
+		}
+
+		int remainder = cost - cashDeduct;
+
+		if (remainder > 0 && settings.allowBankPayment)
+			bankDeduct = remainder;
+	}
+
+	if ((long long) cashDeduct + bankDeduct < cost) {
+		logResult("INSUFFICIENT_CREDITS", damagePercent, cost, 0, 0, 7);
+		lua_pushinteger(L, 7);
+		return 1;
+	}
+
+	realObject->setStationRepairInProgress(true);
+
+	if (cashDeduct > 0) {
+		TransactionLog logCash(player, realObject, TrxCode::SHIPPINGSYSTEM, cashDeduct, true);
+		player->subtractCashCredits(cashDeduct);
+	}
+
+	if (bankDeduct > 0) {
+		TransactionLog logBank(player, realObject, TrxCode::BANK, bankDeduct, false);
+		player->subtractBankCredits(bankDeduct);
+	}
+
+	realObject->repairAllDamage(settings.repairChassis, settings.repairArmor, settings.repairComponents);
+	realObject->updateLastStationRepair();
+	realObject->setStationRepairInProgress(false);
+
+	logResult("SUCCESS", damagePercent, cost, cashDeduct, bankDeduct, 0);
+
+	lua_pushinteger(L, 0);
+	return 1;
 }
 
 int LuaShipObject::getPilot(lua_State* L) {
