@@ -41,11 +41,44 @@ function InstantTravelVehicleTransponderMenuComponent:fillObjectMenuResponse(pOb
 	end
 
 	LuaObjectMenuResponse(pMenuResponse):addRadialMenuItem(120, 3, "Call Instant Travel Vehicle")
+
+	-- Lock/unlock options only when the transponder is in the player's inventory
+	if (SceneObject(pObject):isASubChildOf(pPlayer)) then
+		local lockValue = TangibleObject(pObject):getLuaStringData("item_locked")
+		local isLocked = lockValue ~= nil and lockValue ~= "" and tonumber(lockValue) == 1
+
+		if (isLocked) then
+			LuaObjectMenuResponse(pMenuResponse):addRadialMenuItem(221, 3, "Unlock Item")
+		else
+			LuaObjectMenuResponse(pMenuResponse):addRadialMenuItem(220, 3, "Lock Item")
+		end
+	end
 end
 
 function InstantTravelVehicleTransponderMenuComponent:handleObjectMenuSelect(pObject, pPlayer, selectedID)
 	if (selectedID == 120) then
 		InstantTravelVehicle:activateTransponder(pPlayer, pObject)
+		return 0
+	end
+
+	if ((selectedID == 220 or selectedID == 221) and SceneObject(pObject):isASubChildOf(pPlayer)) then
+		local tangible = TangibleObject(pObject)
+		local itemName = SceneObject(pObject):getDisplayedName()
+		if (itemName == nil or itemName == "") then
+			itemName = "Instant Travel Vehicle Transponder"
+		end
+
+		if (selectedID == 220) then
+			tangible:setLuaStringData("item_locked", "1")
+			tangible:addMagicBit(true)
+			CreatureObject(pPlayer):sendSystemMessage("Item locked: " .. itemName .. " - This item cannot be deleted or traded.")
+		else
+			tangible:deleteLuaStringData("item_locked")
+			tangible:removeMagicBit(true)
+			CreatureObject(pPlayer):sendSystemMessage("Item unlocked: " .. itemName .. " - This item can now be deleted or traded normally.")
+		end
+
+		return 0
 	end
 
 	return 0
