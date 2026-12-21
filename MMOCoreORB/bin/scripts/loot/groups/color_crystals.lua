@@ -6,7 +6,7 @@ color_crystals = {
 	maximumLevel = 0,
 	lootItems = {
 		{itemTemplate = "force_color_crystal", weight = 9500000},
-		{itemTemplate = "force_color_crystal_special", weight = 500000},
+		{itemTemplate = "named_color_crystals", weight = 500000},
 	}
 }
 

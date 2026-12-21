@@ -1150,7 +1150,7 @@ function conv_handler:tuneCrystals(pPlayer, crystalsToTune)
 
     if pInventory then
         for i = 1, crystalsToTune do
-            local crystalID = createLoot(pInventory, "force_color_crystal_special", 1, true)
+            local crystalID = createLoot(pInventory, "named_color_crystals", 1, true)
             if crystalID ~= 0 then
                 created = created + 1
             end

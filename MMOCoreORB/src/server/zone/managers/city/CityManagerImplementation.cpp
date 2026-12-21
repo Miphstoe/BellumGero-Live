@@ -1456,6 +1456,7 @@ void CityManagerImplementation::destroyCity(CityRegion* city) {
 
 	city->removeAllTerminals();
 	city->removeAllSkillTrainers();
+	city->removeAllRequisitionOfficers(); // BG Faction XP Exchange: officers go with the city
 	city->removeAllDecorations();
 
 	city->destroyActiveAreas();

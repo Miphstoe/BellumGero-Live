@@ -6,6 +6,8 @@
  */
 
 #include "DirectorManager.h"
+#include "conf/ConfigManager.h"
+#include "server/zone/managers/factionxpexchange/FactionXPExchangeManager.h"
 #include "server/zone/objects/cell/CellObject.h"
 #include "server/zone/objects/creature/LuaCreatureObject.h"
 #include "templates/params/creature/ObjectFlag.h"
@@ -490,6 +492,10 @@ void DirectorManager::initializeLuaEngine(Lua* luaEngine) {
 	luaEngine->registerFunction("getRankDelegateRatioTo", getRankDelegateRatioTo);
 	luaEngine->registerFunction("isHighestRank", isHighestRank);
 	luaEngine->registerFunction("getFactionPointsCap", getFactionPointsCap);
+	luaEngine->registerFunction("openFactionXPExchange", openFactionXPExchange);
+	luaEngine->registerFunction("isFactionXPExchangeEnabled", isFactionXPExchangeEnabled);
+	luaEngine->registerFunction("isFactionXPExchangeSpaceEnabled", isFactionXPExchangeSpaceEnabled);
+	luaEngine->registerFunction("isFactionXPExchangePublicSpawnEnabled", isFactionXPExchangePublicSpawnEnabled);
 	luaEngine->registerFunction("registerScreenPlay", registerScreenPlay);
 	luaEngine->registerFunction("getZoneByName", getZoneByName);
 	luaEngine->registerFunction("isZoneEnabled", isZoneEnabled);
@@ -3880,6 +3886,49 @@ int DirectorManager::getFactionPointsCap(lua_State* L) {
 	int rank = lua_tointeger(L, -1);
 
 	lua_pushinteger(L, FactionManager::instance()->getFactionPointsCap(rank));
+
+	return 1;
+}
+
+// openFactionXPExchange(pPlayer, pNpc, view): hands the conversation over to the C++ exchange. The Lua side never sees or
+// changes a balance, a rate or a limit: it only names which list the player asked for. All validation happens server side.
+int DirectorManager::openFactionXPExchange(lua_State* L) {
+	if (checkArgumentCount(L, 3) == 1) {
+		String err = "incorrect number of arguments passed to DirectorManager::openFactionXPExchange";
+		printTraceError(L, err);
+		ERROR_CODE = INCORRECT_ARGUMENTS;
+		return 0;
+	}
+
+	String view = lua_tostring(L, -1);
+	SceneObject* npc = (SceneObject*) lua_touserdata(L, -2);
+	SceneObject* player = (SceneObject*) lua_touserdata(L, -3);
+
+	if (player == nullptr || npc == nullptr || !player->isPlayerCreature())
+		return 0;
+
+	FactionXPExchangeManager::instance()->requestOpen(player->getObjectID(), npc->getObjectID(), view);
+
+	return 0;
+}
+
+int DirectorManager::isFactionXPExchangeEnabled(lua_State* L) {
+	lua_pushboolean(L, FactionXPExchangeManager::instance()->isEnabled());
+
+	return 1;
+}
+
+int DirectorManager::isFactionXPExchangeSpaceEnabled(lua_State* L) {
+	lua_pushboolean(L, FactionXPExchangeManager::instance()->isEnabled() && ConfigManager::instance()->getBool("Core3.FactionXPExchange.AllowSpaceXP", false));
+
+	return 1;
+}
+
+// Public officers are spawned at boot by screenplays/bellum/faction_xp_exchange.lua; this is the only switch it consults.
+int DirectorManager::isFactionXPExchangePublicSpawnEnabled(lua_State* L) {
+	ConfigManager* cm = ConfigManager::instance();
+
+	lua_pushboolean(L, cm->getBool("Core3.FactionXPExchange.Enabled", false) && cm->getBool("Core3.FactionXPExchange.EnablePublicOfficers", true));
 
 	return 1;
 }

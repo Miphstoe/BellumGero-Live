@@ -7,6 +7,12 @@
 
 #include "server/zone/objects/installation/InstallationObject.h"
 #include "sui/InsertPowerSuiCallback.h"
+#include "server/zone/ZoneServer.h"
+#include "server/zone/managers/resource/ResourceManager.h"
+#include "server/zone/managers/resource/resourcespawner/ResourceSpawner.h"
+#include "server/zone/objects/resource/ResourceSpawn.h"
+#include "server/zone/objects/transaction/TransactionLog.h"
+#include "server/zone/packets/harvester/HarvesterObjectMessage7.h"
 
 #include "server/zone/managers/resource/ResourceManager.h"
 #include "server/zone/managers/faction/FactionManager.h"
@@ -993,4 +999,85 @@ float InstallationObjectImplementation::getHitChance() const {
 		return 0;
 
 	return inso->getChanceHit();
+}
+
+// Bellum Gero: the client's Empty Hopper dialog limits how much can be taken in one pull. This moves the whole
+// hopper into the player's inventory server-side, in MAXSIZE chunks, stopping cleanly if the inventory fills.
+void InstallationObjectImplementation::retrieveAllResources(CreatureObject* player) {
+	ManagedReference<SceneObject*> inventory = player->getSlottedObject("inventory");
+
+	if (inventory == nullptr)
+		return;
+
+	if (!isInRange(player, 20)) {
+		player->sendSystemMessage("You are too far away");
+		return;
+	}
+
+	auto zoneServer = player->getZoneServer();
+	auto resourceManager = (zoneServer != nullptr) ? zoneServer->getResourceManager() : nullptr;
+	auto resourceSpawner = (resourceManager != nullptr) ? resourceManager->getResourceSpawner() : nullptr;
+
+	if (resourceSpawner == nullptr)
+		return;
+
+	Vector<ManagedReference<ResourceContainer*> > containers;
+
+	for (int i = 0; i < resourceHopper.size(); ++i) {
+		ResourceContainer* container = resourceHopper.get(i);
+
+		if (container != nullptr && container->getQuantity() > 0)
+			containers.add(container);
+	}
+
+	if (containers.size() == 0) {
+		player->sendSystemMessage("The hopper is empty.");
+		return;
+	}
+
+	long long total = 0;
+	bool stopped = false;
+
+	for (int i = 0; i < containers.size() && !stopped; ++i) {
+		ManagedReference<ResourceContainer*> container = containers.get(i);
+
+		while (container->getQuantity() > 0) {
+			if (inventory->isContainerFullRecursive()) {
+				stopped = true;
+				break;
+			}
+
+			int chunk = container->getQuantity();
+
+			if (chunk > ResourceContainer::MAXSIZE)
+				chunk = ResourceContainer::MAXSIZE;
+
+			Reference<ResourceSpawn*> resSpawn = container->getSpawnObject();
+
+			if (resSpawn == nullptr) {
+				stopped = true;
+				break;
+			}
+
+			Locker spawnLocker(resSpawn);
+
+			TransactionLog trx(_this.getReferenceUnsafeStaticCast(), player, TrxCode::MINED);
+
+			if (!resourceSpawner->addResourceToPlayerInventory(trx, player, resSpawn, chunk)) {
+				stopped = true;
+				break;
+			}
+
+			updateResourceContainerQuantity(container, container->getQuantity() - chunk, true);
+			total += chunk;
+		}
+	}
+
+	if (total > 0)
+		player->sendSystemMessage("Retrieved " + String::valueOf((int)total) + " units from the hopper.");
+
+	if (stopped)
+		player->sendSystemMessage("Your inventory is full. Some resources remain in the hopper.");
+
+	broadcastToOperators(new HarvesterObjectMessage7(_this.getReferenceUnsafeStaticCast()));
 }

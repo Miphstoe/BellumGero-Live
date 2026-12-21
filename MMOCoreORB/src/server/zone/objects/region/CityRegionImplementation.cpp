@@ -93,6 +93,7 @@ void CityRegionImplementation::initialize() {
 
 	cityMissionTerminals.setNoDuplicateInsertPlan();
 	citySkillTrainers.setNoDuplicateInsertPlan();
+	cityRequisitionOfficers.setNoDuplicateInsertPlan();
 	cityFactionTroops.setNoDuplicateInsertPlan();
 
 	bazaars.setNoDuplicateInsertPlan();
@@ -343,6 +344,9 @@ void CityRegionImplementation::notifyEnter(SceneObject* object) {
         zone->registerObjectWithPlanetaryMap(object);
     }
     if (!registered && citySkillTrainers.contains(object)) {
+        zone->unregisterObjectWithPlanetaryMap(object);
+    }
+    if (cityRequisitionOfficers.contains(object)) {
         zone->unregisterObjectWithPlanetaryMap(object);
     }
 }
@@ -857,6 +861,22 @@ void CityRegionImplementation::removeAllSkillTrainers() {
 }
 
 
+void CityRegionImplementation::removeAllRequisitionOfficers() {
+	for (int i = cityRequisitionOfficers.size() - 1; i >= 0; --i) {
+		Reference<SceneObject*> officer = cityRequisitionOfficers.get(i);
+
+		if (officer == nullptr)
+			continue;
+
+		Locker locker(officer);
+
+		officer->destroyObjectFromWorld(false);
+		officer->destroyObjectFromDatabase(true);
+	}
+
+	cityRequisitionOfficers.removeAll();
+}
+
 void CityRegionImplementation::removeAllFactionTroops() {
 	for (int i = cityFactionTroops.size() - 1; i >= 0 ; --i) {
 		Reference<SceneObject*> troop = cityFactionTroops.get(i);
@@ -1151,6 +1171,20 @@ void CityRegionImplementation::removeDecorationsOutsideCity(int newRadius) {
 void CityRegionImplementation::removeTrainersOutsideCity(int newRadius) {
 	if(cityHall == nullptr)
 		return;
+
+	// BG Faction XP Exchange: officers that fall outside a shrunken city are removed, exactly like skill trainers.
+	for (int i = cityRequisitionOfficers.size() - 1; i >= 0; i--) {
+		ManagedReference<SceneObject*> officer = cityRequisitionOfficers.get(i);
+
+		if (officer != nullptr && !isInsideRadius(officer, newRadius)) {
+			cityRequisitionOfficers.removeElementAt(i);
+			sendDestroyOutsideObjectMail(officer);
+
+			Locker clock(officer, _this.getReferenceUnsafeStaticCast());
+			officer->destroyObjectFromWorld(true);
+			officer->destroyObjectFromDatabase(true);
+		}
+	}
 
 	for(int i = getSkillTrainerCount() -1; i >=0; i--) {
 		ManagedReference<SceneObject*> obj = getCitySkillTrainer(i);

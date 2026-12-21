@@ -300,14 +300,14 @@ int CraftingToolImplementation::tuneCrystals(CreatureObject* player) {
 
 	// Create transaction for loot creation
 	TransactionLog trx(TrxCode::NPCLOOTCLAIM, player);
-	unsigned long long objectId = lootManager->createLoot(trx, inventory, "force_color_crystal_special", player->getLevel(), false);
+	unsigned long long objectId = lootManager->createLoot(trx, inventory, "named_color_crystals", player->getLevel(), false);
 
 	if (objectId != 0) {
 		trx.commit(true);
 		player->sendSystemMessage("Successfully exchanged crystals! 25 crystals and/or pearls converted to 1 named color crystal.");
 		return 1;
 	} else {
-		trx.abort() << "Failed to create force_color_crystal_special";
+		trx.abort() << "Failed to create named_color_crystals";
 		player->sendSystemMessage("Error creating tuned crystal. Please contact an administrator.");
 		return 0;
 	}

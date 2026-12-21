@@ -325,6 +325,87 @@ Core3 = {
 		Enabled = true,
 		LogClaims = true, -- log [HolidayRewards] assignments and claim state changes (never logs per-login noise)
 	},
+
+	------ Faction Experience Exchange (Bellum Gero) ------
+	-- Imperial / Rebel Requisitions Officers exchange accumulated experience for faction points. DEFAULT OFF: nothing happens
+	-- until an administrator has run sql/updates/bg_faction_xp_exchange_001.sql AND sets Enabled = true (normally in
+	-- conf/config-local.lua: Core3.FactionXPExchange.Enabled = true). Full documentation: guides/FactionXPExchange.md.
+	-- Rates are XP per ONE faction point and ALREADY include the server's 10x XP multiplier: never multiply or divide them again.
+	-- Disabling the feature never deletes NPCs, experience, faction points or conversion history.
+	FactionXPExchange = {
+		Enabled = true,
+		EnablePublicOfficers = true,  -- the permanent officers placed by screenplays/bellum/faction_xp_exchange.lua
+		EnableCityOfficers = true,    -- officers recruited with /recruitskilltrainer
+		MinimumCityRank = 2,          -- city rank needed to recruit AND to use a city officer (below it the service pauses, the NPC stays)
+
+		-- Account wide limits (all characters, both factions, public and city officers share them).
+		EnableDailyAccountLimit = true,
+		DailyAccountLimit = 25000,
+		EnableWeeklyAccountLimit = true,
+		WeeklyAccountLimit = 100000,
+		-- Supported time zones: "America/New_York" (US daylight saving rules) and "UTC". Timestamps are stored in UTC.
+		ResetTimeZone = "America/New_York",
+		DailyResetHour = 0,
+		WeeklyResetDay = "Monday",
+		WeeklyResetHour = 0,
+
+		AllowCustomAmount = true,
+		AllowConvertAll = true,
+		AllowJediXP = true,           -- jedi_general only; Force Sensitive (fs_*) experience is never convertible
+		AllowShipwrightXP = true,
+		AllowSpaceXP = false,         -- JTL space experience: OFF until explicitly enabled
+		InteractionRange = 24.0,      -- metres between player and officer, checked again when a conversion is confirmed
+
+		LogConversions = true,        -- [FACTION-XP-EXCHANGE] one entry per successful conversion
+		LogFailedConversions = true,
+
+		-- XP per faction point, keyed by the verified Core3 experience identifier. Omit a key to use the approved default; set it
+		-- to 0 or a negative number to REMOVE that type from the exchange. Unknown identifiers are ignored with a startup warning.
+		Rates = {
+			crafting_general = 500,
+
+			crafting_weapons_general = 1000,
+			crafting_clothing_armor = 1000,
+			crafting_structure_general = 1000,
+			crafting_droid_general = 1000,
+			crafting_clothing_general = 1000,
+			crafting_food_general = 1000,
+			crafting_bio_engineer_creature = 1000,
+			crafting_medicine_general = 1000,
+			shipwright = 1000,
+			medical = 1000,
+
+			squadleader = 2500,
+			bountyhunter = 2500,
+			entertainer_healing = 2500,
+			imagedesigner = 2500,
+			creaturehandler = 2500,
+			camp = 2500,
+			bio_engineer_dna_harvesting = 2500,
+
+			combat_general = 5000,
+			trapping = 5000,
+			dance = 5000,
+			music = 5000,
+			scout = 5000,
+			resource_harvesting_inorganic = 5000,
+			jedi_general = 5000,
+
+			combat_rangedspecialize_rifle = 10000,
+			combat_rangedspecialize_carbine = 10000,
+			combat_rangedspecialize_pistol = 10000,
+			combat_meleespecialize_onehand = 10000,
+			combat_meleespecialize_twohand = 10000,
+			combat_meleespecialize_polearm = 10000,
+			combat_meleespecialize_unarmed = 10000,
+			combat_rangedspecialize_heavy = 10000,
+			combat_meleespecialize_onehandlightsaber = 10000,
+			combat_meleespecialize_twohandlightsaber = 10000,
+			combat_meleespecialize_polearmlightsaber = 10000,
+
+			space_combat_general = 10000, -- only used while AllowSpaceXP = true
+		},
+	},
 }
 
 -- NOTE: conf/config-local.lua is parsed after this file if it exists

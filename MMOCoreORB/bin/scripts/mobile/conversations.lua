@@ -398,5 +398,6 @@ includeFile("conversations/vendors/artisan_procurement_vendor_conv.lua")
 -- PAINTING EXCHANGE CURATOR
 print("Loading conversations.lua - checking painting exchange curator...")
 includeFile("conversations/bellum/painting_exchange_curator_conv.lua")
+includeFile("conversations/bellum/requisitions_officer_conv.lua")
 print("Finished loading painting exchange curator")
 print("Finished loading artisan procurement vendor")
