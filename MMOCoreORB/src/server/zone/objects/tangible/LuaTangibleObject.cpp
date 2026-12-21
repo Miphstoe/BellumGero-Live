@@ -67,6 +67,7 @@ Luna<LuaTangibleObject>::RegType LuaTangibleObject::Register[] = {
 		{ "setCount", &LuaTangibleObject::setCount},
 		{ "addAttachmentSkillModBonus", &LuaTangibleObject::addAttachmentSkillModBonus},
 		{ "addMagicBit", &LuaTangibleObject::addMagicBit},
+		{ "removeMagicBit", &LuaTangibleObject::removeMagicBit},
 		{ "applyArmorBeskarTune", &LuaTangibleObject::applyArmorBeskarTune},
 		{ "setLockedStatus", &LuaTangibleObject::setLockedStatus},
 		{ "isContainerLocked", &LuaTangibleObject::isContainerLocked},
@@ -528,6 +529,16 @@ int LuaTangibleObject::addMagicBit(lua_State* L) {
 
 	bool notifyClient = lua_toboolean(L, -1);
 	realObject->addMagicBit(notifyClient);
+
+	return 0;
+}
+
+int LuaTangibleObject::removeMagicBit(lua_State* L) {
+	if (realObject == nullptr)
+		return 0;
+
+	bool notifyClient = lua_toboolean(L, -1);
+	realObject->removeMagicBit(notifyClient);
 
 	return 0;
 }
