@@ -16,6 +16,7 @@
 #include "CombatQueueCommand.h"
 #include "server/zone/managers/visibility/VisibilityManager.h"
 #include "server/zone/managers/jedi/JediSeclusionManager.h"
+#include "server/zone/managers/creature/LairObserver.h"
 
 class ForcePowersQueueCommand : public CombatQueueCommand {
 private:
@@ -44,6 +45,33 @@ private:
 			if (creature->hasSkill("force_discipline_powers_push_01")) return 1;
 		}
 		return 0;
+	}
+
+	// PvE tuning for the four Force Lightning attacks. PvP is unaffected.
+	static constexpr float LIGHTNING_PVE_DAMAGE_MULTIPLIER = 1.5f;
+	static constexpr float LIGHTNING_PVE_FORCE_COST_MULTIPLIER = 0.5f;
+
+	bool isForceLightning(uint32 crc) const {
+		return crc == STRING_HASHCODE("forcelightningsingle1") || crc == STRING_HASHCODE("forcelightningsingle2") ||
+			crc == STRING_HASHCODE("forcelightningcone1") || crc == STRING_HASHCODE("forcelightningcone2");
+	}
+
+	// PvE: a server-controlled mob (not a player, pet or vehicle) or a creature lair.
+	bool isLightningPveTarget(CreatureObject* attacker, SceneObject* target) const {
+		if (attacker == nullptr || target == nullptr || !attacker->isPlayerCreature())
+			return false;
+
+		if (target->isCreatureObject())
+			return JediSeclusionManager::isValidOvertJediPveDamageTarget(attacker, target);
+
+		SortedVector<ManagedReference<Observer*>> observers = target->getObservers(ObserverEventType::OBJECTDESTRUCTION);
+
+		for (int i = 0; i < observers.size(); i++) {
+			if (cast<LairObserver*>(observers.get(i).get()) != nullptr)
+				return true;
+		}
+
+		return false;
 	}
 
 	bool isRevampDamagePower(uint32 crc) const {
@@ -104,6 +132,13 @@ private:
 		return 1.0f;
 	}
 public:
+	float getFinalDamageMultiplier(CreatureObject* attacker, TangibleObject* defender) const override {
+		if (isForceLightning(getNameCRC()) && isLightningPveTarget(attacker, defender))
+			return LIGHTNING_PVE_DAMAGE_MULTIPLIER;
+
+		return 1.0f;
+	}
+
 	int getForceArmorPiercing(CreatureObject* attacker) const override {
 		// Match crafted Master Lightsaber AP (MEDIUM/AP2) only for the Master
 		// Powers capstone Lightning attacks. Everything else remains AP1.
@@ -177,6 +212,12 @@ public:
 
 		ManagedReference<PlayerObject*> ghost = creature->getPlayerObject();
 		int modifiedForceCost = getFrsModifiedForceCost(creature);
+
+		// Discounted Lightning cost against a PvE primary target. A cone can splash
+		// players, so it gets no discount while the caster has a PvP TEF.
+		if (isForceLightning(getNameCRC()) && isLightningPveTarget(creature, targetObject) &&
+				!(isAreaAction() && ghost != nullptr && ghost->hasPvpTef()))
+			modifiedForceCost = (int)(modifiedForceCost * LIGHTNING_PVE_FORCE_COST_MULTIPLIER);
 
 		if (ghost != nullptr && ghost->getForcePower() < modifiedForceCost) {
 			creature->sendSystemMessage("@jedi_spam:no_force_power"); //"You do not have enough Force Power to peform that action.
