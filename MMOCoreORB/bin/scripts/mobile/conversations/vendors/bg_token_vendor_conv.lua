@@ -46,7 +46,7 @@ items_menu = ConvoScreen:new {
         {"Item 2 - [Imperial Banner on Pole]", "trade_item_02"},
         {"Item 3 - [Rebel Banner on Pole]", "trade_item_03"},
         {"Item 4 - [All in One Survey Tool]", "trade_item_04"},
-        {"Item 5 - [30,000 Resource Deed]", "trade_item_05"},
+        {"Item 5 - [100,000 Resource Deed]", "trade_item_05"},
         {"More items...", "items_menu_2"},
         {"Back", "first_screen"},
     }
