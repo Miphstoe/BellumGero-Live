@@ -1,5 +1,6 @@
 #include "server/zone/managers/spacecombat/SpaceCombatManager.h"
 #include "server/zone/managers/spacecollision/SpaceCollisionManager.h"
+#include "conf/ConfigManager.h"
 
 #include "server/zone/objects/ship/events/DestroyShipTask.h"
 #include "server/zone/objects/ship/ShipComponentFlag.h"
@@ -122,6 +123,15 @@ void SpaceCombatManager::applyDamage(ShipObject* ship, const ShipProjectile* pro
 
 	if (damage <= 0.f || damage > 999999.f) {
 		return;
+	}
+
+	// NPC ship strength (1.0 = stock). Only applies to player vs NPC, so NPC vs NPC (escorts etc) is unchanged.
+	float npcStrength = Math::clamp(0.1f, ConfigManager::instance()->getFloat("Core3.JTL.NpcShipStrength", 0.9f), 2.f);
+
+	if (ship->isShipAiAgent() && targetShip->isPlayerShip()) {
+		damage *= npcStrength;
+	} else if (ship->isPlayerShip() && targetShip->isShipAiAgent()) {
+		damage /= npcStrength;
 	}
 
 	if (damage > 1.f) {

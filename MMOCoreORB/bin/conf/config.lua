@@ -351,6 +351,7 @@ Core3 = {
 	JTL = {
 		JTLEnabled = true, -- Required for JTL conversations (squadron trainers, brokers, greeters)
 		LaunchFromDevice = false, -- Launching into space only from physical starport launchpads
+		NpcShipStrength = 0.9, -- NPC ship strength vs players: 1.0 = stock, 0.9 = 10% weaker
 	},
 }
 
