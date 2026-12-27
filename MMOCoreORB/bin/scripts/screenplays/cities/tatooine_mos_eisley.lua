@@ -161,6 +161,7 @@ TatooineMosEisleyScreenPlay = CityScreenPlay:new {
 		{"tech_mor",60,4.11,-0.894992,-17.07,45.0013,1082880, "themepark_music_2"},
 		{"tedn_dahai",60,1.29,-0.894992,-15.18,70.0021,1082880, "themepark_music_3"},
 		{"dravis",60,-21.2103,-0.894989,24.3324,164.437,1082886, "neutral"},
+		{"trainer_neutral_pilot", 60, -22.66, -0.894989, 23.93, 164.437, 1082886, ""},
 		{"talon_karrde",60,-18.7,-0.9,24.9,-31.0,1082886, "npc_sitting_chair"},
 
 		--western Tavern B

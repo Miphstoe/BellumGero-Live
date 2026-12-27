@@ -146,6 +146,7 @@ TatooineBestineScreenPlay = CityScreenPlay:new {
 
 		--Guild Hall -1130 -3540
 		{"akal_colzet",60,0.436469,1.75,-14.4381,0,1212359, "npc_imperial"},
+		{"trainer_imperial_pilot", 60, -1.06, 1.75, -14.44, 0, 1212359, ""},
 
 		--Guild Hall -1093 -3660
 		{"businessman",60,-10.4,1.0,9.2,174,1028169, "sad"},
