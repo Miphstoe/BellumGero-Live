@@ -151,6 +151,7 @@ NabooKaadaraScreenPlay = CityScreenPlay:new {
 		{"trainer_weaponsmith", 1, -2.5, 1.13306, -8.4, 91, 1741471, ""},
 		{"trainer_shipwright", 1,5.1,0.6,66.6,119,1741539, "neutral"},
 		{"barn_sinkko", 1, -1.4, 1.8, -13.5, 2 , 1741494 , "neutral"},
+		{"trainer_imperial_pilot", 60, 0.1, 1.8, -13.55, 2, 1741494, ""},
 		{"jaden_dala", 1, 5206.5, -192, 6680.65, 117, 0, "neutral"},
 		{"gi_a_pei", 1, 5207.32, -192, 6681.31, 117, 0, "neutral"},
 

@@ -28,6 +28,10 @@ includeFile("conversations/space/rebel/j_pai_brek_convo.lua")
 includeFile("conversations/space/imperial/imperial_broker_convo.lua")
 
 
+-- Direct pilot skill trainers
+includeFile("conversations/space/pilot_trainer_convo.lua")
+
+
 -- Greeters
 
 -- Theed

@@ -77,3 +77,8 @@ includeFile("space/willham_burke.lua")
 includeFile("space/wlinc_tchrr.lua")
 includeFile("space/zhanks.lua")
 includeFile("space/zo_ssa.lua")
+
+-- Direct pilot skill trainers
+includeFile("space/trainer_imperial_pilot.lua")
+includeFile("space/trainer_rebel_pilot.lua")
+includeFile("space/trainer_neutral_pilot.lua")

@@ -185,6 +185,7 @@ TatooineMosEspaScreenPlay = CityScreenPlay:new {
 		{"commoner_tatooine",60,-20.6545,-0.894989,25.0112,0,1256067, "conversation"},
 		{"noble",300,-20.6545,-0.894989,26.0112,180.01,1256067, "conversation"},
 		{"da_la_socuna",60,-29.7168,-0.519991,7.77728,54.7476,1256068, "conversation"},
+		{"trainer_rebel_pilot", 60, -28.85, -0.519991, 6.55, 54.7476, 1256068, ""},
 
 		--Guild Hall -3063 2079
 		{"trainer_architect",0,11,1.133,-14.5,0,1256021, ""},

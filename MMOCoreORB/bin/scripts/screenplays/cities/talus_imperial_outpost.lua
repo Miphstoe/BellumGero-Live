@@ -37,6 +37,7 @@ TalusImperialOutpostScreenPlay = CityScreenPlay:new {
 		{"stormtrooper_bombardier", 300, -2201.2, 20.0, 2295.2, 0, 0, ""},
 
 		{"hakassha_sireen", 300, 0.1, 0.1, -6.0, 0, 4965433, "neutral"},
+		{"trainer_imperial_pilot", 60, -1.4, 0.1, -6.0, 0, 4965433, ""},
 		{"prisk_kith_vys", 300, -3.8, 0.1, -5.0, 39, 4965436, "neutral"}
 	}
 }

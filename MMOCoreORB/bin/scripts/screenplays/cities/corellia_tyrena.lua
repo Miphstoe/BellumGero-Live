@@ -346,6 +346,7 @@ CorelliaTyrenaScreenPlay = CityScreenPlay:new {
 
 		--JTL Rebel Trainer
 		{"kreezo", 60, -4.4, 0.6, -3.6, -130, 3375654, "neutral"},
+		{"trainer_rebel_pilot", 60, -3.44, 0.6, -4.75, -130, 3375654, ""},
 		
 		--Space Greeters
 		{"larek_tatham", 60, -5050.23, 21, -2291.69, 113.059, 0, "neutral"},

@@ -103,6 +103,7 @@ NabooMoeniaScreenPlay = CityScreenPlay:new {
 
 		--Gazebo
 		{"v3_fx", 60, 4764.2, 6.1, -4795.2, 133, 0, "neutral"},
+		{"trainer_rebel_pilot", 60, 4763.18, 6.1, -4796.3, 133, 0, ""},
 		{"kiizete", 60, 4766.36, 6.1, -4795.8, 172, 0, "neutral"},
 
 		--Guild Hall 4923 -4783

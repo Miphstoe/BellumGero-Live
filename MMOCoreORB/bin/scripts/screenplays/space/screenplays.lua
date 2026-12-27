@@ -44,6 +44,7 @@ includeFile("space/ship_components/ship_interior_component_menu_component.lua")
 ]]
 
 includeFile("space/conversations/squadronTrainerHandler.lua")
+includeFile("space/conversations/pilotSkillTrainerHandler.lua")
 includeFile("space/conversations/defaultShipConvoHandler.lua")
 includeFile("space/conversations/chassisDealerConvoHandler.lua")
 

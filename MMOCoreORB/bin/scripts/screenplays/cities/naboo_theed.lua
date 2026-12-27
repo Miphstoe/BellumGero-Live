@@ -197,6 +197,7 @@ NabooTheedScreenPlay = CityScreenPlay:new {
 
 		--Theed Palace
 		{"dinge", 60, 0.80, 12.01, 6.36, 0, 1688859, "neutral"},
+		{"trainer_neutral_pilot", 60, -0.7, 12.01, 6.36, 0, 1688859, ""},
 		{"kaydine", 60, 1.29, 21.0, -44.28, 1, 1688860, "neutral"},
 		{"dulios", 60, 40.41, 33.0, -93.75, -90, 1688867, "neutral"},
 		{"diness_imler", 60, -45.66, 33.0, -93.9, 90, 1688873, "neutral"},

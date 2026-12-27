@@ -196,6 +196,7 @@ CorelliaCoronetScreenPlay = CityScreenPlay:new {
 		{"noble",60,11.9421,1.75,-19.8404,0,1855484, "conversation"},
 		{"rikkh",60,0.180826,1.75,-21.4842,28.861,1855484, ""},
 		{"rhea",60,1.70956,1.75,-14.1406,4.76848,1855483, ""},
+		{"trainer_neutral_pilot", 60, 0.21, 1.75, -14.02, 4.76848, 1855483, ""},
 		{"brawler",60,16.2045,2.25,19.3968,135.003,1855477, "conversation"},
 		{"chiss_female",300,17.3045,2.25,19.3968,180.006,1855477, "conversation"},
 		{"commoner_naboo",60,17.3045,2.25,18.2968,360.011,1855477, "conversation"},
