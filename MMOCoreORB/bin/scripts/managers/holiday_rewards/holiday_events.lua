@@ -63,13 +63,13 @@ HolidayEvents = {
 				Quantity = 1,
 			},
 			{
-				-- The standard veteran/vendor resource deed. Its 30,000 units are the global redemption constant
+				-- The standard veteran/vendor resource deed. Its 100,000 units are the global redemption constant
 				-- (ResourceManager::RESOURCE_DEED_QUANTITY); the server refuses to offer a different number.
 				RewardId = "resource_deed_30000",
 				RewardType = "resource_deed",
 				Template = "object/tangible/veteran_reward/resource.iff",
-				ResourceQuantity = 30000,
-				DisplayName = "30,000 Unit Resource Deed",
+				ResourceQuantity = 100000,
+				DisplayName = "100,000 Unit Resource Deed",
 				Quantity = 1,
 			},
 		},

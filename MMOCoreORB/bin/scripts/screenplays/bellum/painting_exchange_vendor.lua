@@ -173,7 +173,7 @@ PaintingExchangeVendor.rewardPaintings = {
 -- ──────────────────────────────────────────────────────────────────────────────
 PaintingExchangeVendor.premiumRewards = {
 	{ name = "Holocron of Destiny",   template = "object/tangible/loot/misc/holocron_of_destiny.iff" },
-	{ name = "30k Stack Resource Deed", template = "object/tangible/veteran_reward/resource.iff" },
+	{ name = "100k Stack Resource Deed", template = "object/tangible/veteran_reward/resource.iff" },
 	{ name = "Giant Bunker Table", template = "object/tangible/furniture/imperial/bunker_table_giant_style_01.iff" },
 	{ name = "Large Bed (Style 2)", template = "object/tangible/furniture/all/frn_all_bed_lg_s2.iff" },
 	{ name = "Small Bed (Style 2) Blue", template = "object/tangible/furniture/all/frn_all_bed_sm_s2.iff" },

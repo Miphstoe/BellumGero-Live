@@ -65,7 +65,7 @@ items_menu_2 = ConvoScreen:new {
         {"Item 8 - [Dark Banner]", "trade_holo_12"},
         {"Item 9 - [Light Banner]", "trade_holo_13"},
         {"Item 10 - [Radar Topography Screen]", "trade_holo_10"},
-        {"Item 11 - [30k Stack Resource Deed]", "trade_holo_11"},
+        {"Item 11 - [100k Stack Resource Deed]", "trade_holo_11"},
         {"Item 12 - [Small Aurillian Plant]", "trade_holo_14"},
         {"Previous", "items_menu"},
         {"Back", "first_screen"},
@@ -294,11 +294,11 @@ give_holo_10 = ConvoScreen:new {
 }
 holocron_village_vendor_conv:addScreen(give_holo_10)
 
--- Item 11 (30k Stack Resource Deed)
+-- Item 11 (100k Stack Resource Deed)
 trade_holo_11 = ConvoScreen:new {
     id = "trade_holo_11",
     leftDialog = "",
-    customDialogText = "Confirm: Trade 2 Holocrons of Destiny for a 30k Stack Resource Deed?",
+    customDialogText = "Confirm: Trade 2 Holocrons of Destiny for a 100k Stack Resource Deed?",
     stopConversation = "false",
     options = {
         {"Yes, make the trade", "give_holo_11"},

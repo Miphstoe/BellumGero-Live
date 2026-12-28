@@ -1281,6 +1281,9 @@ float CombatManager::calculateDamage(CreatureObject* attacker, WeaponObject* wea
 		}
 	}
 
+	if (data.getCommand() != nullptr)
+		damage *= data.getCommand()->getFinalDamageMultiplier(attacker, defender);
+
 	if (damage < 1)
 		damage = 1;
 
@@ -1340,6 +1343,9 @@ float CombatManager::calculateDamage(CreatureObject* attacker, WeaponObject* wea
 
 	if (lairObserver && lairObserver->getSpawnNumber() > 2)
 		damage *= 3.5;
+
+	if (data.getCommand() != nullptr)
+		damage *= data.getCommand()->getFinalDamageMultiplier(attacker, defender);
 
 	return damage;
 }

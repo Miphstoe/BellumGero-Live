@@ -269,6 +269,12 @@ public:
 	virtual void adjustCommandDamageForDefender(CreatureObject* attacker, CreatureObject* defender, float& minDmg, float& maxDmg) const {
 	}
 
+	// Final damage multiplier for a specific defender, applied after all other
+	// damage math. Default is a no-op; Force Lightning overrides it for PvE.
+	virtual float getFinalDamageMultiplier(CreatureObject* attacker, TangibleObject* defender) const {
+		return 1.0f;
+	}
+
 	// Bellum Gero Force Powers Revamp - Phase 3.1
 	// Keep Core3's historical AP1 as the default for Force attacks while
 	// allowing individual Force commands to opt into a different AP.
