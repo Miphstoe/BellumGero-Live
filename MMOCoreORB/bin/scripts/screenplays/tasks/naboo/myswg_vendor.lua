@@ -1007,7 +1007,7 @@ MySwgHothTravel.PRICE = 25000
                     return nextConversationScreen
                 end
 
-                -- Hub buffs: 3200 Health/Action (+ stats), 1560 Mind, 3 hours. No inventory space needed.
+                -- Hub buffs: 2500 Health/Action (+ stats), 1000 Mind, 2 hours. No inventory space needed.
                 if optionLink == "buff1" then
                     if not canAfford(10000) then
                         creature:sendSystemMessage("You have insufficient funds")
