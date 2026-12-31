@@ -38,6 +38,12 @@
 #include "server/zone/objects/player/sessions/sui/BioEngineerCraftingCategorySuiCallback.h"
 #include "server/zone/objects/player/sessions/sui/BioEngineerCraftingCreatureSuiCallback.h"
 #include "server/zone/managers/creature/CreatureTemplateManager.h"
+#include "server/zone/managers/crafting/ExperimentationFeedback.h"
+#include "server/zone/managers/stringid/StringIdManager.h"
+#include "conf/ConfigManager.h"
+
+#include <algorithm>
+#include <cmath>
 #include "templates/manager/TemplateManager.h"
 #include "templates/tangible/PetDeedTemplate.h"
 
@@ -1680,6 +1686,90 @@ void CraftingSessionImplementation::finishAssembly(int clientCounter) {
 }
 
 
+namespace {
+	// Bellum Gero: Crafting Experimentation Precision (config: Core3.CraftingExperimentationPrecision.*)
+	// Everything here only reads crafting values; it must never write to them or roll random numbers.
+	struct ExperimentationSnapshot {
+		std::string name;
+		float percentage;
+		int worstResult; // -1 = not experimented on
+	};
+
+	bool isDetailedExperimentationFeedbackWanted(PlayerObject* ghost) {
+		auto config = ConfigManager::instance();
+		const String base = "Core3.CraftingExperimentationPrecision.";
+
+		if (ghost == nullptr || !config->getBool(base + "Enabled", false) || !config->getBool(base + "DetailedFeedback", true))
+			return false;
+
+		// Per-player opt out, toggled from the crafting tool radial. Unset means detailed.
+		return ghost->getScreenPlayData("CraftingExperimentFeedback", "detailed") != "0";
+	}
+
+	std::string getExperimentationGroupName(const String& group) {
+		String name = StringIdManager::instance()->getStringId(StringId("crafting", group.toLowerCase())).toString().trim();
+
+		if (name.isEmpty())
+			name = group;
+
+		return std::string(name.toCharArray());
+	}
+
+	Vector<float> snapshotExperimentationPercentages(const CraftingValues* values) {
+		Vector<float> percentages;
+
+		for (int i = 0; i < values->getTotalVisibleAttributeGroups(); ++i)
+			percentages.add(values->getCurrentVisiblePercentage(values->getVisibleAttributeGroup(i)));
+
+		return percentages;
+	}
+
+	void sendExperimentationFeedback(CreatureObject* crafter, const CraftingValues* values,
+			const Vector<float>& previous, const Vector<int>& rowResults) {
+		auto config = ConfigManager::instance();
+		const String base = "Core3.CraftingExperimentationPrecision.";
+
+		ExperimentationFeedback::Options options;
+		options.decimalPlaces = ExperimentationFeedback::validateDecimalPlaces(config->getInt(base + "DecimalPlaces", ExperimentationFeedback::DEFAULT_DECIMAL_PLACES));
+		options.showPreviousValue = config->getBool(base + "ShowPreviousValue", true);
+		options.showImprovement = config->getBool(base + "ShowImprovement", true);
+		options.showMaximumPotential = config->getBool(base + "ShowMaximumPotential", true);
+		options.showRemainingPotential = config->getBool(base + "ShowRemainingPotential", true);
+
+		std::vector<ExperimentationFeedback::Attribute> report;
+
+		for (int i = 0; i < previous.size() && i < values->getTotalVisibleAttributeGroups(); ++i) {
+			const String group = values->getVisibleAttributeGroup(i);
+			const int result = rowResults.get(i);
+
+			ExperimentationFeedback::Attribute attribute;
+			attribute.previous = previous.get(i);
+			attribute.current = values->getCurrentVisiblePercentage(group);
+			attribute.maximum = values->getMaxVisiblePercentage(i);
+
+			// A group with no experimentable attributes averages to NaN
+			if (!std::isfinite(attribute.previous) || !std::isfinite(attribute.current) || !std::isfinite(attribute.maximum))
+				continue;
+
+			// Include experimented rows, plus any row changed as a side effect (genetic critical failures)
+			if (result < 0 && !ExperimentationFeedback::isChange(attribute.previous, attribute.current))
+				continue;
+
+			attribute.name = getExperimentationGroupName(group);
+
+			if (result >= 0)
+				attribute.result = ExperimentationFeedback::resultName(result);
+
+			report.push_back(attribute);
+		}
+
+		const std::string text = ExperimentationFeedback::buildReport(report, options);
+
+		if (!text.empty())
+			crafter->sendSystemMessage(String(text.c_str()));
+	}
+}
+
 void CraftingSessionImplementation::experiment(int rowsAttempted, const String& expAttempt, int clientCounter) {
 	// Player and session are pre-locked coming in
 
@@ -1732,6 +1822,18 @@ void CraftingSessionImplementation::experiment(int rowsAttempted, const String& 
 
 	// Lock the prototype
 	Locker prototypeClock(prototype, crafter);
+
+	// Bellum Gero: capture the values the window currently shows, before anything changes them
+	const bool sendDetailedFeedback = isDetailedExperimentationFeedbackWanted(crafterGhost);
+	Vector<float> previousPercentages;
+	Vector<int> rowResults;
+
+	if (sendDetailedFeedback) {
+		previousPercentages = snapshotExperimentationPercentages(craftingValues);
+
+		for (int i = 0; i < numberOfRows; ++i)
+			rowResults.add(-1);
+	}
 
 	// Loop through all the lines of experimentation
 	for (int i = 0; i < rowsAttempted; ++i) {
@@ -1797,6 +1899,10 @@ void CraftingSessionImplementation::experiment(int rowsAttempted, const String& 
 
 		// Do the experimenting - sets new percentages
 		craftingManager->experimentRow(manufactureSchematic, craftingValues, rowEffected, pointsAttempted, failure, experimentationResult);
+
+		// Higher enum value is a worse roll
+		if (sendDetailedFeedback)
+			rowResults.set(rowEffected, std::max(rowResults.get(rowEffected), static_cast<int>(experimentationResult)));
 
 #ifdef DEBUG_EXPERIMENTATION
 		info(true) << "Successful Experimentation for Row #" << i << " Using " << pointsAttempted << " points. NEW Remaining Experimentation Points: " << (experimentationPointsTotal - experimentationPointsUsed);
@@ -1866,6 +1972,9 @@ void CraftingSessionImplementation::experiment(int rowsAttempted, const String& 
 		END Packets for experimentation updates
 
 	*/
+
+	if (sendDetailedFeedback)
+		sendExperimentationFeedback(crafter, craftingValues, previousPercentages, rowResults);
 
 	// Notify experimentation oberservers
 	crafter->notifyObservers(ObserverEventType::CRAFTINGEXPERIMENTATION, crafter, 0);

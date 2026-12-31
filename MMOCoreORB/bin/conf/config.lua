@@ -291,6 +291,20 @@ Core3 = {
 		MaxBountiesPerJedi = 5, -- Maximum number of concurrent bounty missions per target
 	},
 
+	------ Crafting Experimentation Precision (Bellum Gero) ------
+	-- After each experimentation attempt, send the crafter the exact percentages as a system message. Display only:
+	-- crafting math, rolls and item stats are unaffected. The stock client window itself cannot show decimals.
+	-- Enabled = false restores the original behavior. Players can switch to standard feedback from a crafting tool's radial.
+	CraftingExperimentationPrecision = {
+		Enabled = true,
+		DecimalPlaces = 2, -- 0-4, anything else falls back to 2
+		DetailedFeedback = true,
+		ShowPreviousValue = true,
+		ShowImprovement = true,
+		ShowMaximumPotential = true,
+		ShowRemainingPotential = true,
+	},
+
 	------ Rare Crystal and Pearl Quality Rolls ------
 	-- Small per-item chance for an ELIGIBLE creature's power crystal / Krayt Dragon pearl to be upgraded to
 	-- Premium or Flawless, in addition to the normal creature-level based quality. Never downgrades.
