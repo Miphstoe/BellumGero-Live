@@ -18,6 +18,19 @@
 #include "server/zone/ZoneServer.h"
 #include "server/zone/objects/transaction/TransactionLog.h"
 #include "server/zone/objects/tangible/component/lightsaber/LightsaberCrystalComponent.h"
+#include "conf/ConfigManager.h"
+
+namespace {
+	// Bellum Gero: per-player toggle for detailed experimentation feedback
+	const byte RADIAL_EXPERIMENT_FEEDBACK = 101;
+
+	bool isExperimentFeedbackToggleAvailable() {
+		auto config = ConfigManager::instance();
+
+		return config->getBool("Core3.CraftingExperimentationPrecision.Enabled", false)
+				&& config->getBool("Core3.CraftingExperimentationPrecision.DetailedFeedback", true);
+	}
+}
 
 void CraftingToolImplementation::loadTemplateData(SharedObjectTemplate* templateData) {
 	TangibleObjectImplementation::loadTemplateData(templateData);
@@ -67,6 +80,15 @@ void CraftingToolImplementation::fillObjectMenuResponse(ObjectMenuResponse* menu
 	if (type == JEDI) {
 		menuResponse->addRadialMenuItem(100, 3, "Crystal Exchange");
 	}
+
+	PlayerObject* ghost = player->getPlayerObject();
+
+	if (ghost != nullptr && isExperimentFeedbackToggleAvailable()) {
+		bool detailed = ghost->getScreenPlayData("CraftingExperimentFeedback", "detailed") != "0";
+
+		menuResponse->addRadialMenuItem(RADIAL_EXPERIMENT_FEEDBACK, 3,
+				detailed ? "Experiment Feedback: Use Standard" : "Experiment Feedback: Use Detailed");
+	}
 }
 
 Reference<TangibleObject*> CraftingToolImplementation::getPrototype() {
@@ -85,6 +107,20 @@ int CraftingToolImplementation::handleObjectMenuSelect(CreatureObject* player, b
 	// Handle crystal tuning for Lightsaber Crafting Tool
 	if (selectedID == 100 && type == JEDI) {
 		return tuneCrystals(player);
+	}
+
+	if (selectedID == RADIAL_EXPERIMENT_FEEDBACK && isExperimentFeedbackToggleAvailable()) {
+		PlayerObject* ghost = player->getPlayerObject();
+
+		if (ghost == nullptr)
+			return 0;
+
+		bool enable = ghost->getScreenPlayData("CraftingExperimentFeedback", "detailed") == "0";
+
+		ghost->setScreenPlayData("CraftingExperimentFeedback", "detailed", enable ? "1" : "0");
+		player->sendSystemMessage(enable ? "Detailed experimentation feedback enabled." : "Standard experimentation feedback enabled.");
+
+		return 0;
 	}
 
 	// Get Finished Prototype

@@ -10,7 +10,7 @@ myswg_vendor_first_screen = ConvoScreen:new {
     customDialogText = "What can I help you with?",
     stopConversation = "false",
     options = {
-        {"3200 Health/Action, 1560 Mind Buffs 3hr - 10k", "buff1"},
+        {"2500 Health/Action, 1000 Mind Buffs 2hr - 10k", "buff1"},
         {"Reset Buffs / Empty Stomach - 2k", "reset_buffs"},
         {"Pet Enhancement - 10k", "petbuff1"},
         {"Weapons", "weaps1"},

@@ -1762,6 +1762,14 @@ void AiAgentImplementation::setDefender(SceneObject* defender) {
 
 	CreatureObjectImplementation::setDefender(defender);
 
+	// Wild lair babies trail an adult using the ESCORT behavior trees, which have no leash
+	// and force the FOLLOWING state again after a retreat. Once a baby fights, move it to
+	// the same behavior trees as the adults so it leashes and returns home like they do.
+	if ((creatureBitmask & ObjectFlag::BABY) && (creatureBitmask & ObjectFlag::ESCORT) && !isPet()) {
+		removeObjectFlag(ObjectFlag::ESCORT | ObjectFlag::FOLLOW);
+		setAITemplate();
+	}
+
 	setFollowObject(defender);
 	setMovementState(AiAgent::FOLLOWING);
 	activateRecovery();
